@@ -1,0 +1,634 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Android Project Structure
+        run: |
+          mkdir -p app/src/main/java/com/sallialanabi/reminder
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/raw
+
+          cat << 'EOF' > settings.gradle
+          rootProject.name = "SalliAlanabiReminder"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          buildscript {
+              ext.kotlin_version = '1.9.22'
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.2.2'
+                  classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+              }
+          }
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          task clean(type: Delete) {
+              delete rootProject.buildDir
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+
+          android {
+              namespace 'com.sallialanabi.reminder'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.sallialanabi.reminder"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+                  }
+                  debug {
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.11.0'
+              implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">صل على النبي ﷺ</string>
+              <string name="reminder_phrase">صل على النبي ﷺ</string>
+              <string name="toggle_reminder">تشغيل وإيقاف التذكير</string>
+              <string name="test_sound">اختبار صوت التذكير</string>
+              <string name="test_overlay">اختبار شكل ظهور العبارة</string>
+              <string name="overlay_perm_note">يتطلب إذن الظهور فوق التطبيقات لإظهار التذكير بعد فتح القفل.</string>
+              <string name="grant_overlay">منح إذن الظهور فوق التطبيقات</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="24dp"
+              android:gravity="center"
+              android:background="#F8FAF8">
+
+              <TextView
+                  android:id="@+id/tvAppTitle"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="@string/app_name"
+                  android:textSize="32sp"
+                  android:textStyle="bold"
+                  android:textColor="#16302B"
+                  android:layout_marginBottom="36dp" />
+
+              <com.google.android.material.materialswitch.MaterialSwitch
+                  android:id="@+id/switchReminder"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="@string/toggle_reminder"
+                  android:textSize="18sp"
+                  android:textColor="#16302B"
+                  android:checked="true"
+                  android:layout_marginBottom="20dp" />
+
+              <Button
+                  android:id="@+id/btnTestSound"
+                  android:layout_width="match_parent"
+                  android:layout_height="54dp"
+                  android:text="@string/test_sound"
+                  android:textSize="16sp"
+                  android:layout_marginBottom="14dp" />
+
+              <Button
+                  android:id="@+id/btnTestOverlay"
+                  android:layout_width="match_parent"
+                  android:layout_height="54dp"
+                  android:text="@string/test_overlay"
+                  android:textSize="16sp"
+                  android:layout_marginBottom="24dp" />
+
+              <TextView
+                  android:id="@+id/tvPermInfo"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="@string/overlay_perm_note"
+                  android:textSize="13sp"
+                  android:textColor="#4B5D57"
+                  android:gravity="center"
+                  android:layout_marginBottom="12dp" />
+
+              <Button
+                  android:id="@+id/btnGrantOverlay"
+                  style="?attr/materialButtonOutlinedStyle"
+                  android:layout_width="match_parent"
+                  android:layout_height="48dp"
+                  android:text="@string/grant_overlay"
+                  android:textSize="14sp" />
+
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/overlay_reminder.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:paddingHorizontal="24dp"
+              android:paddingTop="56dp"
+              android:paddingBottom="16dp">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:background="#EE16302B"
+                  android:paddingHorizontal="20dp"
+                  android:paddingVertical="18dp"
+                  android:gravity="center"
+                  android:orientation="vertical">
+
+                  <TextView
+                      android:id="@+id/tvOverlayText"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="@string/reminder_phrase"
+                      android:textColor="#FFFFFF"
+                      android:textSize="26sp"
+                      android:textStyle="bold"
+                      android:gravity="center" />
+
+              </LinearLayout>
+
+          </FrameLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sallialanabi/reminder/ReminderManager.kt
+          package com.sallialanabi.reminder
+
+          import android.content.Context
+          import android.graphics.PixelFormat
+          import android.media.AudioAttributes
+          import android.media.AudioManager
+          import android.media.MediaPlayer
+          import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.SystemClock
+          import android.provider.Settings
+          import android.view.Gravity
+          import android.view.LayoutInflater
+          import android.view.View
+          import android.view.WindowManager
+
+          object ReminderManager {
+              private val mainHandler = Handler(Looper.getMainLooper())
+              private var mediaPlayer: MediaPlayer? = null
+              private var overlayView: View? = null
+              private var windowManager: WindowManager? = null
+              private var hideRunnable: Runnable? = null
+              private var lastTriggerTimeMs: Long = 0L
+
+              fun triggerReminder(context: Context, forceIgnoreEnabled: Boolean = false) {
+                  val appContext = context.applicationContext
+                  val prefs = appContext.getSharedPreferences("salli_prefs", Context.MODE_PRIVATE)
+                  val isEnabled = prefs.getBoolean("reminder_enabled", true)
+                  if (!forceIgnoreEnabled && !isEnabled) return
+
+                  val now = SystemClock.elapsedRealtime()
+                  if (!forceIgnoreEnabled && now - lastTriggerTimeMs < 2500L) {
+                      return
+                  }
+                  lastTriggerTimeMs = now
+
+                  cleanupActiveReminder()
+                  showOverlay(appContext)
+                  playSoundOnce(appContext)
+
+                  val runnable = Runnable {
+                      cleanupActiveReminder()
+                  }
+                  hideRunnable = runnable
+                  mainHandler.postDelayed(runnable, 3500L)
+              }
+
+              fun testSoundOnly(context: Context) {
+                  val appContext = context.applicationContext
+                  releasePlayer()
+                  playSoundOnce(appContext)
+              }
+
+              fun testOverlayOnly(context: Context) {
+                  val appContext = context.applicationContext
+                  cleanupOverlayOnly()
+                  showOverlay(appContext)
+                  val runnable = Runnable {
+                      cleanupOverlayOnly()
+                  }
+                  hideRunnable = runnable
+                  mainHandler.postDelayed(runnable, 3500L)
+              }
+
+              private fun showOverlay(context: Context) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                      return
+                  }
+                  try {
+                      val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                      val inflater = LayoutInflater.from(context)
+                      val view = inflater.inflate(R.layout.overlay_reminder, null)
+
+                      val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                      } else {
+                          @Suppress("DEPRECATION")
+                          WindowManager.LayoutParams.TYPE_PHONE
+                      }
+
+                      val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+
+                      val params = WindowManager.LayoutParams(
+                          WindowManager.LayoutParams.MATCH_PARENT,
+                          WindowManager.LayoutParams.WRAP_CONTENT,
+                          layoutType,
+                          flags,
+                          PixelFormat.TRANSLUCENT
+                      ).apply {
+                          gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                      }
+
+                      wm.addView(view, params)
+                      overlayView = view
+                      windowManager = wm
+                  } catch (_: Exception) {
+                      cleanupOverlayOnly()
+                  }
+              }
+
+              private fun playSoundOnce(context: Context) {
+                  try {
+                      val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      if (audioManager.ringerMode == AudioManager.RINGER_MODE_SILENT) {
+                          return
+                      }
+                      val resId = context.resources.getIdentifier("salli_alanabi", "raw", context.packageName)
+                      if (resId == 0) return
+
+                      val mp = MediaPlayer.create(context, resId) ?: return
+                      mp.isLooping = false
+                      mp.setAudioAttributes(
+                          AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                              .build()
+                      )
+                      mp.setOnCompletionListener { player ->
+                          try {
+                              player.release()
+                          } catch (_: Exception) {}
+                          if (mediaPlayer === player) {
+                              mediaPlayer = null
+                          }
+                      }
+                      mediaPlayer = mp
+                      mp.start()
+                  } catch (_: Exception) {
+                      releasePlayer()
+                  }
+              }
+
+              private fun cleanupOverlayOnly() {
+                  hideRunnable?.let { mainHandler.removeCallbacks(it) }
+                  hideRunnable = null
+                  overlayView?.let { view ->
+                      try {
+                          windowManager?.removeViewImmediate(view)
+                      } catch (_: Exception) {
+                          try {
+                              windowManager?.removeView(view)
+                          } catch (_: Exception) {}
+                      }
+                  }
+                  overlayView = null
+                  windowManager = null
+              }
+
+              private fun releasePlayer() {
+                  mediaPlayer?.let { mp ->
+                      try {
+                          if (mp.isPlaying) mp.stop()
+                          mp.release()
+                      } catch (_: Exception) {}
+                  }
+                  mediaPlayer = null
+              }
+
+              private fun cleanupActiveReminder() {
+                  cleanupOverlayOnly()
+                  releasePlayer()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sallialanabi/reminder/UnlockReceiver.kt
+          package com.sallialanabi.reminder
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+
+          class UnlockReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  when (intent.action) {
+                      Intent.ACTION_USER_PRESENT -> {
+                          ReminderManager.triggerReminder(context, forceIgnoreEnabled = false)
+                      }
+                      Intent.ACTION_BOOT_COMPLETED,
+                      Intent.ACTION_LOCKED_BOOT_COMPLETED,
+                      "android.intent.action.QUICKBOOT_POWERON" -> {
+                          ReminderService.startService(context)
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sallialanabi/reminder/ReminderService.kt
+          package com.sallialanabi.reminder
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.os.Build
+          import android.os.IBinder
+          import androidx.core.app.NotificationCompat
+
+          class ReminderService : Service() {
+              private var unlockReceiver: UnlockReceiver? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  startForegroundServiceNotification()
+                  registerDynamicUnlockReceiver()
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  unregisterDynamicUnlockReceiver()
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              private fun registerDynamicUnlockReceiver() {
+                  if (unlockReceiver != null) return
+                  val receiver = UnlockReceiver()
+                  val filter = IntentFilter().apply {
+                      addAction(Intent.ACTION_USER_PRESENT)
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                  } else {
+                      registerReceiver(receiver, filter)
+                  }
+                  unlockReceiver = receiver
+              }
+
+              private fun unregisterDynamicUnlockReceiver() {
+                  unlockReceiver?.let {
+                      try {
+                          unregisterReceiver(it)
+                      } catch (_: Exception) {}
+                  }
+                  unlockReceiver = null
+              }
+
+              private fun startForegroundServiceNotification() {
+                  val channelId = "salli_alanabi_channel"
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val channel = NotificationChannel(
+                          channelId,
+                          getString(R.string.app_name),
+                          NotificationManager.IMPORTANCE_MIN
+                      ).apply {
+                          setShowBadge(false)
+                      }
+                      val manager = getSystemService(NotificationManager::class.java)
+                      manager.createNotificationChannel(channel)
+                  }
+
+                  val notification: Notification = NotificationCompat.Builder(this, channelId)
+                      .setContentTitle(getString(R.string.app_name))
+                      .setContentText(getString(R.string.toggle_reminder))
+                      .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                      .setPriority(NotificationCompat.PRIORITY_MIN)
+                      .setOngoing(true)
+                      .build()
+
+                  startForeground(101, notification)
+              }
+
+              companion object {
+                  fun startService(context: Context) {
+                      val appContext = context.applicationContext
+                      val intent = Intent(appContext, ReminderService::class.java)
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          appContext.startForegroundService(intent)
+                      } else {
+                          appContext.startService(intent)
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sallialanabi/reminder/MainActivity.kt
+          package com.sallialanabi.reminder
+
+          import android.content.Context
+          import android.content.Intent
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.widget.Button
+          import androidx.appcompat.app.AppCompatActivity
+          import com.google.android.material.materialswitch.MaterialSwitch
+
+          class MainActivity : AppCompatActivity() {
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  val prefs = getSharedPreferences("salli_prefs", Context.MODE_PRIVATE)
+                  val switchReminder = findViewById<MaterialSwitch>(R.id.switchReminder)
+                  val btnTestSound = findViewById<Button>(R.id.btnTestSound)
+                  val btnTestOverlay = findViewById<Button>(R.id.btnTestOverlay)
+                  val btnGrantOverlay = findViewById<Button>(R.id.btnGrantOverlay)
+
+                  val isEnabled = prefs.getBoolean("reminder_enabled", true)
+                  switchReminder.isChecked = isEnabled
+
+                  if (isEnabled) {
+                      ReminderService.startService(this)
+                  }
+
+                  switchReminder.setOnCheckedChangeListener { _, checked ->
+                      prefs.edit().putBoolean("reminder_enabled", checked).apply()
+                      if (checked) {
+                          ReminderService.startService(this)
+                      }
+                  }
+
+                  btnTestSound.setOnClickListener {
+                      ReminderManager.testSoundOnly(this)
+                  }
+
+                  btnTestOverlay.setOnClickListener {
+                      if (!hasOverlayPermission()) {
+                          requestOverlayPermission()
+                      } else {
+                          ReminderManager.testOverlayOnly(this)
+                      }
+                  }
+
+                  btnGrantOverlay.setOnClickListener {
+                      requestOverlayPermission()
+                  }
+              }
+
+              private fun hasOverlayPermission(): Boolean {
+                  return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+              }
+
+              private fun requestOverlayPermission() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      val intent = Intent(
+                          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:$packageName")
+                      )
+                      startActivity(intent)
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+
+                  <service
+                      android:name=".ReminderService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse" />
+
+                  <receiver
+                      android:name=".UnlockReceiver"
+                      android:enabled="true"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                          <action android:name="android.intent.action.USER_PRESENT" />
+                      </intent-filter>
+                  </receiver>
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+              </application>
+
+          </manifest>
+          EOF
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SalliAlanabiReminder-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
