@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.example.sallialanabi"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 7
-                  versionName = "1.6"
+                  versionCode = 8
+                  versionName = "1.7"
               }
 
               buildTypes {
@@ -223,14 +223,17 @@ jobs:
                       android:name=".ReminderService"
                       android:enabled="true"
                       android:exported="false"
-                      android:foregroundServiceType="specialUse" />
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="unlock_prayer_reminder" />
+                  </service>
 
                   <receiver
                       android:name=".UnlockReceiver"
                       android:enabled="true"
                       android:exported="true">
                       <intent-filter>
-                          <action android:name="android.intent.action.USER_PRESENT" />
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
                       </intent-filter>
                   </receiver>
@@ -280,7 +283,8 @@ jobs:
                               ttsReady = true
                           }
                       }
-                  } catch (_: Exception) {
+                  } catch (e: Exception) {
+                      e.printStackTrace()
                   }
               }
 
@@ -293,7 +297,7 @@ jobs:
 
                   handler.post {
                       speakPhrase()
-                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)) {
+                      if (Settings.canDrawOverlays(context)) {
                           showOverlay()
                       }
                   }
@@ -304,14 +308,16 @@ jobs:
                   if (ttsReady) {
                       try {
                           tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "salli_utterance")
-                      } catch (_: Exception) {
+                      } catch (e: Exception) {
+                          e.printStackTrace()
                       }
                   } else {
                       initTts()
                       handler.postDelayed({
                           try {
                               tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "salli_utterance_retry")
-                          } catch (_: Exception) {
+                          } catch (e: Exception) {
+                              e.printStackTrace()
                           }
                       }, 700L)
                   }
@@ -321,22 +327,16 @@ jobs:
                   removeOverlay()
                   val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
                   val view = LayoutInflater.from(context).inflate(R.layout.overlay_reminder, null)
-                  val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                  } else {
-                      @Suppress("DEPRECATION")
-                      WindowManager.LayoutParams.TYPE_PHONE
-                  }
 
                   val params = WindowManager.LayoutParams(
                       WindowManager.LayoutParams.WRAP_CONTENT,
                       WindowManager.LayoutParams.WRAP_CONTENT,
-                      layoutType,
-                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                       PixelFormat.TRANSLUCENT
-                  ).apply {
-                      gravity = Gravity.CENTER
-                  }
+                  )
+                  params.gravity = Gravity.CENTER
 
                   view.alpha = 0f
                   view.scaleX = 0.88f
@@ -355,7 +355,8 @@ jobs:
 
                       handler.removeCallbacksAndMessages(null)
                       handler.postDelayed({ fadeOutAndRemove() }, 3200L)
-                  } catch (_: Exception) {
+                  } catch (e: Exception) {
+                      e.printStackTrace()
                   }
               }
 
@@ -371,11 +372,13 @@ jobs:
               }
 
               fun removeOverlay() {
-                  overlayView?.let {
+                  val current = overlayView
+                  if (current != null) {
                       try {
                           val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-                          wm?.removeView(it)
-                      } catch (_: Exception) {
+                          wm?.removeView(current)
+                      } catch (e: Exception) {
+                          e.printStackTrace()
                       }
                   }
                   overlayView = null
@@ -387,7 +390,8 @@ jobs:
                   try {
                       tts?.stop()
                       tts?.shutdown()
-                  } catch (_: Exception) {
+                  } catch (e: Exception) {
+                      e.printStackTrace()
                   }
               }
           }
@@ -401,20 +405,22 @@ jobs:
           import android.content.Intent
           import androidx.core.content.ContextCompat
 
-          class UnlockReceiver(private val onUnlockEvent: (() -> Unit)? = null) : BroadcastReceiver() {
+          class UnlockReceiver(private val onUnlockEvent: (() -> Unit)?) : BroadcastReceiver() {
+
+              constructor() : this(null)
+
               override fun onReceive(context: Context, intent: Intent) {
-                  when (intent.action) {
-                      Intent.ACTION_USER_PRESENT -> {
-                          if (onUnlockEvent != null) {
-                              onUnlockEvent.invoke()
-                          } else {
-                              ReminderManager(context.applicationContext).triggerReminder()
-                          }
+                  val action = intent.action
+                  if (action == Intent.ACTION_USER_PRESENT) {
+                      val callback = onUnlockEvent
+                      if (callback != null) {
+                          callback()
+                      } else {
+                          ReminderManager(context.applicationContext).triggerReminder()
                       }
-                      Intent.ACTION_BOOT_COMPLETED -> {
-                          val serviceIntent = Intent(context, ReminderService::class.java)
-                          ContextCompat.startForegroundService(context, serviceIntent)
-                      }
+                  } else if (action == Intent.ACTION_BOOT_COMPLETED) {
+                      val serviceIntent = Intent(context, ReminderService::class.java)
+                      ContextCompat.startForegroundService(context, serviceIntent)
                   }
               }
           }
@@ -431,11 +437,13 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.content.IntentFilter
+          import android.content.pm.ServiceInfo
           import android.os.Build
           import android.os.Handler
           import android.os.IBinder
           import android.os.Looper
           import androidx.core.app.NotificationCompat
+          import androidx.core.content.ContextCompat
 
           class ReminderService : Service() {
 
@@ -454,7 +462,8 @@ jobs:
                               reminderManager.triggerReminder()
                           }
                           wasLocked = isLockedNow
-                      } catch (_: Exception) {
+                      } catch (e: Exception) {
+                          e.printStackTrace()
                       }
                       monitorHandler.postDelayed(this, 1500L)
                   }
@@ -476,10 +485,14 @@ jobs:
                       .setOngoing(true)
                       .build()
 
-                  startForeground(1, notification)
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                  } else {
+                      startForeground(1, notification)
+                  }
 
                   val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                  if (Build.VERSION.SDK_INT >= 33) {
                       registerReceiver(unlockReceiver, filter, Context.RECEIVER_EXPORTED)
                   } else {
                       registerReceiver(unlockReceiver, filter)
@@ -505,7 +518,8 @@ jobs:
                   monitorHandler.removeCallbacks(lockStateRunnable)
                   try {
                       unregisterReceiver(unlockReceiver)
-                  } catch (_: Exception) {
+                  } catch (e: Exception) {
+                      e.printStackTrace()
                   }
                   reminderManager.release()
                   super.onDestroy()
@@ -514,15 +528,13 @@ jobs:
               override fun onBind(intent: Intent?): IBinder? = null
 
               private fun createNotificationChannel() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      val channel = NotificationChannel(
-                          channelId,
-                          getString(R.string.app_name),
-                          NotificationManager.IMPORTANCE_LOW
-                      )
-                      val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                      manager.createNotificationChannel(channel)
-                  }
+                  val channel = NotificationChannel(
+                      channelId,
+                      getString(R.string.app_name),
+                      NotificationManager.IMPORTANCE_LOW
+                  )
+                  val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  manager.createNotificationChannel(channel)
               }
           }
           EOF
@@ -548,7 +560,7 @@ jobs:
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                  if (Build.VERSION.SDK_INT >= 33) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                           != PackageManager.PERMISSION_GRANTED
                       ) {
@@ -561,10 +573,10 @@ jobs:
                   }
 
                   findViewById<Button>(R.id.btnStart).setOnClickListener {
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                      if (!Settings.canDrawOverlays(this)) {
                           val intent = Intent(
                               Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                              Uri.parse("package:$packageName")
+                              Uri.parse("package:" + packageName)
                           )
                           startActivity(intent)
                       } else {
