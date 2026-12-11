@@ -20,15 +20,16 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Scaffold Android project
         run: |
           mkdir -p app/src/main/java/com/example/sallialanabi \
                    app/src/main/res/layout \
                    app/src/main/res/values \
                    app/src/main/res/raw
+
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
 
           cat << 'EOF' > settings.gradle.kts
           pluginManagement {
