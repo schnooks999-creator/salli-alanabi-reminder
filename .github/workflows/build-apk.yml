@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.example.sallialanabi"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 8
-                  versionName = "1.7"
+                  versionCode = 9
+                  versionName = "1.8"
               }
 
               buildTypes {
@@ -117,6 +117,9 @@ jobs:
               <string name="tts_text">صلِّ على النبي</string>
               <string name="start_service">تفعيل التذكير</string>
               <string name="stop_service">إيقاف التذكير</string>
+              <string name="status_on">التذكير شغّال ✅ ويعمل تلقائيًا كل مرة تفتح فيها القفل، حتى بعد إعادة تشغيل الموبايل.</string>
+              <string name="status_off">التذكير متوقف. اضغط «تفعيل التذكير» مرة واحدة فقط.</string>
+              <string name="hint_battery">لو وقف بعد فترة: إعدادات الموبايل ← التطبيقات ← صل على النبي ← البطارية ← «بدون قيود»، وفعّل التشغيل التلقائي (Auto-start) للتطبيق.</string>
               <string name="overlay_perm_msg">فعّل إذن الظهور فوق التطبيقات لتظهر الصورة في منتصف الشاشة في كل مرة تفتح فيها القفل.</string>
           </resources>
           EOF
@@ -167,6 +170,15 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:text="@string/stop_service" />
+
+              <TextView
+                  android:id="@+id/tvHint"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="@string/hint_battery"
+                  android:textAlignment="center"
+                  android:textSize="13sp"
+                  android:layout_marginTop="28dp" />
           </LinearLayout>
           EOF
 
@@ -175,22 +187,15 @@ jobs:
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
-              android:padding="14dp">
+              android:padding="8dp">
 
-              <FrameLayout
-                  android:layout_width="244dp"
-                  android:layout_height="244dp"
-                  android:background="@drawable/bg_center_halo"
-                  android:padding="8dp">
-
-                  <ImageView
-                      android:id="@+id/ivReminder"
-                      android:layout_width="match_parent"
-                      android:layout_height="match_parent"
-                      android:contentDescription="@string/reminder_text"
-                      android:scaleType="fitCenter"
-                      android:src="@drawable/salli_circle" />
-              </FrameLayout>
+              <ImageView
+                  android:id="@+id/ivReminder"
+                  android:layout_width="260dp"
+                  android:layout_height="260dp"
+                  android:contentDescription="@string/reminder_text"
+                  android:scaleType="fitCenter"
+                  android:src="@drawable/salli_circle" />
           </FrameLayout>
           EOF
 
@@ -203,6 +208,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
               <application
                   android:allowBackup="true"
@@ -235,6 +241,8 @@ jobs:
                       android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                       </intent-filter>
                   </receiver>
               </application>
@@ -397,6 +405,32 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > app/src/main/java/com/example/sallialanabi/Prefs.kt
+          package com.example.sallialanabi
+
+          import android.content.Context
+
+          object Prefs {
+              private const val FILE = "salli_prefs"
+
+              fun isEnabled(context: Context): Boolean {
+                  return getFlag(context, "enabled")
+              }
+
+              fun setEnabled(context: Context, value: Boolean) {
+                  setFlag(context, "enabled", value)
+              }
+
+              fun getFlag(context: Context, key: String): Boolean {
+                  return context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(key, false)
+              }
+
+              fun setFlag(context: Context, key: String, value: Boolean) {
+                  context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(key, value).apply()
+              }
+          }
+          EOF
+
           cat << 'EOF' > app/src/main/java/com/example/sallialanabi/UnlockReceiver.kt
           package com.example.sallialanabi
 
@@ -415,12 +449,19 @@ jobs:
                       val callback = onUnlockEvent
                       if (callback != null) {
                           callback()
-                      } else {
-                          ReminderManager(context.applicationContext).triggerReminder()
                       }
-                  } else if (action == Intent.ACTION_BOOT_COMPLETED) {
-                      val serviceIntent = Intent(context, ReminderService::class.java)
-                      ContextCompat.startForegroundService(context, serviceIntent)
+                  } else if (action == Intent.ACTION_BOOT_COMPLETED ||
+                      action == "android.intent.action.QUICKBOOT_POWERON" ||
+                      action == Intent.ACTION_MY_PACKAGE_REPLACED
+                  ) {
+                      if (Prefs.isEnabled(context)) {
+                          try {
+                              val serviceIntent = Intent(context, ReminderService::class.java)
+                              ContextCompat.startForegroundService(context, serviceIntent)
+                          } catch (e: Exception) {
+                              e.printStackTrace()
+                          }
+                      }
                   }
               }
           }
@@ -510,8 +551,14 @@ jobs:
 
               override fun onTaskRemoved(rootIntent: Intent?) {
                   super.onTaskRemoved(rootIntent)
-                  val restartIntent = Intent(applicationContext, ReminderService::class.java)
-                  ContextCompat.startForegroundService(applicationContext, restartIntent)
+                  if (Prefs.isEnabled(applicationContext)) {
+                      try {
+                          val restartIntent = Intent(applicationContext, ReminderService::class.java)
+                          ContextCompat.startForegroundService(applicationContext, restartIntent)
+                      } catch (e: Exception) {
+                          e.printStackTrace()
+                      }
+                  }
               }
 
               override fun onDestroy() {
@@ -543,22 +590,28 @@ jobs:
           package com.example.sallialanabi
 
           import android.Manifest
+          import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
           import android.net.Uri
           import android.os.Build
           import android.os.Bundle
+          import android.os.PowerManager
           import android.provider.Settings
           import android.widget.Button
+          import android.widget.TextView
           import androidx.appcompat.app.AppCompatActivity
           import androidx.core.app.ActivityCompat
           import androidx.core.content.ContextCompat
 
           class MainActivity : AppCompatActivity() {
 
+              private lateinit var tvStatus: TextView
+
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
+                  tvStatus = findViewById(R.id.tvStatus)
 
                   if (Build.VERSION.SDK_INT >= 33) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -573,20 +626,72 @@ jobs:
                   }
 
                   findViewById<Button>(R.id.btnStart).setOnClickListener {
-                      if (!Settings.canDrawOverlays(this)) {
+                      Prefs.setEnabled(this, true)
+                      proceed(true)
+                  }
+
+                  findViewById<Button>(R.id.btnStop).setOnClickListener {
+                      Prefs.setEnabled(this, false)
+                      stopService(Intent(this, ReminderService::class.java))
+                      updateStatus()
+                  }
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  if (Prefs.isEnabled(this)) {
+                      proceed(false)
+                  }
+                  updateStatus()
+              }
+
+              private fun proceed(fromButton: Boolean) {
+                  if (!Settings.canDrawOverlays(this)) {
+                      if (fromButton || !Prefs.getFlag(this, "asked_overlay")) {
+                          Prefs.setFlag(this, "asked_overlay", true)
                           val intent = Intent(
                               Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                               Uri.parse("package:" + packageName)
                           )
                           startActivity(intent)
-                      } else {
-                          val serviceIntent = Intent(this, ReminderService::class.java)
-                          ContextCompat.startForegroundService(this, serviceIntent)
+                      }
+                      updateStatus()
+                      return
+                  }
+
+                  val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                  if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                      if (fromButton || !Prefs.getFlag(this, "asked_battery")) {
+                          Prefs.setFlag(this, "asked_battery", true)
+                          try {
+                              val intent = Intent(
+                                  Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                  Uri.parse("package:" + packageName)
+                              )
+                              startActivity(intent)
+                              return
+                          } catch (e: Exception) {
+                              e.printStackTrace()
+                          }
                       }
                   }
 
-                  findViewById<Button>(R.id.btnStop).setOnClickListener {
-                      stopService(Intent(this, ReminderService::class.java))
+                  try {
+                      val serviceIntent = Intent(this, ReminderService::class.java)
+                      ContextCompat.startForegroundService(this, serviceIntent)
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  }
+                  updateStatus()
+              }
+
+              private fun updateStatus() {
+                  if (Prefs.isEnabled(this) && Settings.canDrawOverlays(this)) {
+                      tvStatus.text = getString(R.string.status_on)
+                  } else if (Prefs.isEnabled(this)) {
+                      tvStatus.text = getString(R.string.overlay_perm_msg)
+                  } else {
+                      tvStatus.text = getString(R.string.status_off)
                   }
               }
           }
@@ -595,51 +700,153 @@ jobs:
       - name: Generate circle badge image
         run: |
           python3 - << 'PYEOF'
-          import zlib, struct, math
-
-          def make_png(w, h, rgba_fn):
-              raw = bytearray()
-              for y in range(h):
-                  raw.append(0)
-                  for x in range(w):
-                      raw.extend(rgba_fn(x, y, w, h))
-              def chunk(tag, data):
-                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
-              ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
-              idat = zlib.compress(bytes(raw), level=6)
-              return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
-
-          def draw_badge(x, y, w, h):
-              cx, cy = w / 2.0, h / 2.0
-              dx, dy = x - cx, y - cy
-              r = math.hypot(dx, dy)
-              max_r = w * 0.47
-              if r > max_r:
-                  return (0, 0, 0, 0)
-              if r > max_r * 0.93:
-                  return (24, 68, 178, 255)
-              if r > max_r * 0.89:
-                  return (255, 255, 255, 255)
-              if r > max_r * 0.83:
-                  return (24, 68, 178, 255)
-
-              ang = math.degrees(math.atan2(dy, dx))
-              norm_r = r / max_r
-              if 0.62 <= norm_r <= 0.75:
-                  for base_ang in (-90.0, 30.0, 150.0):
-                      diff = (ang - base_ang + 180.0) % 360.0 - 180.0
-                      if -42.0 <= diff <= 32.0:
-                          return (250, 252, 255, 255)
-                      if 32.0 < diff <= 46.0:
-                          span = max(1.0, 46.0 - 32.0)
-                          half_w = 0.13 * (1.0 - (diff - 32.0) / span)
-                          if abs(norm_r - 0.685) <= half_w:
-                              return (250, 252, 255, 255)
-
-              return (22, 62, 168, 252)
-
+          import base64
+          DATA = """
+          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
+          gg==
+          """
           with open("app/src/main/res/drawable/salli_circle.png", "wb") as f:
-              f.write(make_png(320, 320, draw_badge))
+              f.write(base64.b64decode("".join(DATA.split())))
           PYEOF
 
       - name: Setup Gradle wrapper
