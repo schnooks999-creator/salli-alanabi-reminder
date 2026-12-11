@@ -25,6 +25,7 @@ jobs:
           mkdir -p app/src/main/java/com/example/sallialanabi \
                    app/src/main/res/layout \
                    app/src/main/res/values \
+                   app/src/main/res/drawable \
                    app/src/main/res/raw
 
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
@@ -77,8 +78,8 @@ jobs:
                   applicationId = "com.example.sallialanabi"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 5
+                  versionName = "1.4"
               }
 
               buildTypes {
@@ -114,10 +115,19 @@ jobs:
           <resources>
               <string name="app_name">صل على النبي ﷺ</string>
               <string name="reminder_text">صلِّ على النبي ﷺ</string>
+              <string name="tts_text">صلِّ على النبي</string>
               <string name="start_service">تفعيل التذكير</string>
               <string name="stop_service">إيقاف التذكير</string>
-              <string name="overlay_perm_msg">فعّل إذن الظهور فوق التطبيقات ليظهر التذكير عند فتح القفل.</string>
+              <string name="overlay_perm_msg">فعّل إذن الظهور فوق التطبيقات لتظهر الصورة في منتصف الشاشة في كل مرة تفتح فيها القفل.</string>
           </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_center_halo.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="oval">
+              <solid android:color="#6610203A" />
+          </shape>
           EOF
 
           cat << 'EOF' > app/src/main/res/layout/activity_main.xml
@@ -133,7 +143,7 @@ jobs:
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:text="@string/app_name"
-                  android:textSize="26sp"
+                  android:textSize="28sp"
                   android:textStyle="bold"
                   android:layout_marginBottom="16dp" />
 
@@ -144,7 +154,7 @@ jobs:
                   android:text="@string/overlay_perm_msg"
                   android:textAlignment="center"
                   android:textSize="15sp"
-                  android:layout_marginBottom="24dp" />
+                  android:layout_marginBottom="28dp" />
 
               <Button
                   android:id="@+id/btnStart"
@@ -164,21 +174,24 @@ jobs:
           cat << 'EOF' > app/src/main/res/layout/overlay_reminder.xml
           <?xml version="1.0" encoding="utf-8"?>
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="match_parent"
+              android:layout_width="wrap_content"
               android:layout_height="wrap_content"
-              android:padding="16dp">
+              android:padding="14dp">
 
-              <TextView
-                  android:id="@+id/tvOverlay"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:background="#E6102A24"
-                  android:gravity="center"
-                  android:padding="18dp"
-                  android:text="@string/reminder_text"
-                  android:textColor="#FFFFFF"
-                  android:textSize="22sp"
-                  android:textStyle="bold" />
+              <FrameLayout
+                  android:layout_width="244dp"
+                  android:layout_height="244dp"
+                  android:background="@drawable/bg_center_halo"
+                  android:padding="8dp">
+
+                  <ImageView
+                      android:id="@+id/ivReminder"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:contentDescription="@string/reminder_text"
+                      android:scaleType="fitCenter"
+                      android:src="@drawable/salli_circle" />
+              </FrameLayout>
           </FrameLayout>
           EOF
 
@@ -235,26 +248,55 @@ jobs:
           import android.os.Build
           import android.os.Handler
           import android.os.Looper
+          import android.os.SystemClock
           import android.provider.Settings
+          import android.speech.tts.TextToSpeech
           import android.view.Gravity
           import android.view.LayoutInflater
           import android.view.View
           import android.view.WindowManager
+          import java.util.Locale
 
           class ReminderManager(private val context: Context) {
 
               private var overlayView: View? = null
               private var mediaPlayer: MediaPlayer? = null
+              private var tts: TextToSpeech? = null
+              private var ttsReady = false
+              private var lastTriggerTime = 0L
               private val handler = Handler(Looper.getMainLooper())
 
-              fun triggerReminder() {
-                  playSoundIfAvailable()
-                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)) {
-                      showOverlay()
+              init {
+                  initTts()
+              }
+
+              private fun initTts() {
+                  tts = TextToSpeech(context.applicationContext) { status ->
+                      if (status == TextToSpeech.SUCCESS) {
+                          val res = tts?.setLanguage(Locale("ar"))
+                          tts?.setSpeechRate(0.9f)
+                          tts?.setPitch(0.95f)
+                          ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED)
+                      }
                   }
               }
 
-              private fun playSoundIfAvailable() {
+              fun triggerReminder() {
+                  val now = SystemClock.elapsedRealtime()
+                  if (now - lastTriggerTime < 1500L) {
+                      return
+                  }
+                  lastTriggerTime = now
+
+                  handler.post {
+                      playSound()
+                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)) {
+                          showOverlay()
+                      }
+                  }
+              }
+
+              private fun playSound() {
                   try {
                       val resId = context.resources.getIdentifier("salli_sound", "raw", context.packageName)
                       if (resId != 0) {
@@ -263,8 +305,21 @@ jobs:
                               setOnCompletionListener { it.release() }
                               start()
                           }
+                          return
                       }
                   } catch (_: Exception) {
+                  }
+
+                  val phrase = context.getString(R.string.tts_text)
+                  if (ttsReady) {
+                      tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "salli_utterance")
+                  } else {
+                      handler.postDelayed({
+                          try {
+                              tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "salli_utterance_retry")
+                          } catch (_: Exception) {
+                          }
+                      }, 600L)
                   }
               }
 
@@ -280,22 +335,45 @@ jobs:
                   }
 
                   val params = WindowManager.LayoutParams(
-                      WindowManager.LayoutParams.MATCH_PARENT,
+                      WindowManager.LayoutParams.WRAP_CONTENT,
                       WindowManager.LayoutParams.WRAP_CONTENT,
                       layoutType,
                       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
                       PixelFormat.TRANSLUCENT
                   ).apply {
-                      gravity = Gravity.TOP
-                      y = 120
+                      gravity = Gravity.CENTER
                   }
 
+                  view.alpha = 0f
+                  view.scaleX = 0.88f
+                  view.scaleY = 0.88f
                   view.setOnClickListener { removeOverlay() }
-                  wm.addView(view, params)
-                  overlayView = view
 
-                  handler.removeCallbacksAndMessages(null)
-                  handler.postDelayed({ removeOverlay() }, 3500L)
+                  try {
+                      wm.addView(view, params)
+                      overlayView = view
+                      view.animate()
+                          .alpha(1f)
+                          .scaleX(1f)
+                          .scaleY(1f)
+                          .setDuration(260L)
+                          .start()
+
+                      handler.removeCallbacksAndMessages(null)
+                      handler.postDelayed({ fadeOutAndRemove() }, 3200L)
+                  } catch (_: Exception) {
+                  }
+              }
+
+              private fun fadeOutAndRemove() {
+                  val current = overlayView ?: return
+                  current.animate()
+                      .alpha(0f)
+                      .scaleX(0.94f)
+                      .scaleY(0.94f)
+                      .setDuration(220L)
+                      .withEndAction { removeOverlay() }
+                      .start()
               }
 
               fun removeOverlay() {
@@ -308,6 +386,20 @@ jobs:
                   }
                   overlayView = null
               }
+
+              fun release() {
+                  removeOverlay()
+                  handler.removeCallbacksAndMessages(null)
+                  try {
+                      mediaPlayer?.release()
+                  } catch (_: Exception) {
+                  }
+                  try {
+                      tts?.stop()
+                      tts?.shutdown()
+                  } catch (_: Exception) {
+                  }
+              }
           }
           EOF
 
@@ -319,11 +411,15 @@ jobs:
           import android.content.Intent
           import androidx.core.content.ContextCompat
 
-          class UnlockReceiver : BroadcastReceiver() {
+          class UnlockReceiver(private val onUnlockEvent: (() -> Unit)? = null) : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   when (intent.action) {
                       Intent.ACTION_USER_PRESENT -> {
-                          ReminderManager(context.applicationContext).triggerReminder()
+                          if (onUnlockEvent != null) {
+                              onUnlockEvent.invoke()
+                          } else {
+                              ReminderManager(context.applicationContext).triggerReminder()
+                          }
                       }
                       Intent.ACTION_BOOT_COMPLETED -> {
                           val serviceIntent = Intent(context, ReminderService::class.java)
@@ -337,6 +433,7 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/example/sallialanabi/ReminderService.kt
           package com.example.sallialanabi
 
+          import android.app.KeyguardManager
           import android.app.Notification
           import android.app.NotificationChannel
           import android.app.NotificationManager
@@ -345,17 +442,43 @@ jobs:
           import android.content.Intent
           import android.content.IntentFilter
           import android.os.Build
+          import android.os.Handler
           import android.os.IBinder
+          import android.os.Looper
           import androidx.core.app.NotificationCompat
 
           class ReminderService : Service() {
 
-              private val unlockReceiver = UnlockReceiver()
+              private lateinit var reminderManager: ReminderManager
+              private lateinit var unlockReceiver: UnlockReceiver
+              private val monitorHandler = Handler(Looper.getMainLooper())
+              private var wasLocked = false
               private val channelId = "salli_alanabi_channel"
+
+              private val lockStateRunnable = object : Runnable {
+                  override fun run() {
+                      try {
+                          val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                          val isLockedNow = km?.isKeyguardLocked == true
+                          if (wasLocked && !isLockedNow) {
+                              reminderManager.triggerReminder()
+                          }
+                          wasLocked = isLockedNow
+                      } catch (_: Exception) {
+                      }
+                      monitorHandler.postDelayed(this, 1500L)
+                  }
+              }
 
               override fun onCreate() {
                   super.onCreate()
+                  reminderManager = ReminderManager(applicationContext)
+                  unlockReceiver = UnlockReceiver {
+                      wasLocked = false
+                      reminderManager.triggerReminder()
+                  }
                   createNotificationChannel()
+
                   val notification: Notification = NotificationCompat.Builder(this, channelId)
                       .setContentTitle(getString(R.string.app_name))
                       .setContentText(getString(R.string.reminder_text))
@@ -366,18 +489,35 @@ jobs:
                   startForeground(1, notification)
 
                   val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
-                  registerReceiver(unlockReceiver, filter)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      registerReceiver(unlockReceiver, filter, Context.RECEIVER_EXPORTED)
+                  } else {
+                      registerReceiver(unlockReceiver, filter)
+                  }
+
+                  val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                  wasLocked = km?.isKeyguardLocked == true
+                  monitorHandler.removeCallbacks(lockStateRunnable)
+                  monitorHandler.postDelayed(lockStateRunnable, 1500L)
               }
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   return START_STICKY
               }
 
+              override fun onTaskRemoved(rootIntent: Intent?) {
+                  super.onTaskRemoved(rootIntent)
+                  val restartIntent = Intent(applicationContext, ReminderService::class.java)
+                  ContextCompat.startForegroundService(applicationContext, restartIntent)
+              }
+
               override fun onDestroy() {
+                  monitorHandler.removeCallbacks(lockStateRunnable)
                   try {
                       unregisterReceiver(unlockReceiver)
                   } catch (_: Exception) {
                   }
+                  reminderManager.release()
                   super.onDestroy()
               }
 
@@ -449,6 +589,56 @@ jobs:
               }
           }
           EOF
+
+      - name: Generate circle badge image
+        run: |
+          python3 - << 'PYEOF'
+          import zlib, struct, math
+
+          def make_png(w, h, rgba_fn):
+              raw = bytearray()
+              for y in range(h):
+                  raw.append(0)
+                  for x in range(w):
+                      raw.extend(rgba_fn(x, y, w, h))
+              def chunk(tag, data):
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+              ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+              idat = zlib.compress(bytes(raw), level=6)
+              return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+          def draw_badge(x, y, w, h):
+              cx, cy = w / 2.0, h / 2.0
+              dx, dy = x - cx, y - cy
+              r = math.hypot(dx, dy)
+              max_r = w * 0.47
+              if r > max_r:
+                  return (0, 0, 0, 0)
+              if r > max_r * 0.93:
+                  return (24, 68, 178, 255)
+              if r > max_r * 0.89:
+                  return (255, 255, 255, 255)
+              if r > max_r * 0.83:
+                  return (24, 68, 178, 255)
+
+              ang = math.degrees(math.atan2(dy, dx))
+              norm_r = r / max_r
+              if 0.62 <= norm_r <= 0.75:
+                  for base_ang in (-90.0, 30.0, 150.0):
+                      diff = (ang - base_ang + 180.0) % 360.0 - 180.0
+                      if -42.0 <= diff <= 32.0:
+                          return (250, 252, 255, 255)
+                      if 32.0 < diff <= 46.0:
+                          span = max(1.0, 46.0 - 32.0)
+                          half_w = 0.13 * (1.0 - (diff - 32.0) / span)
+                          if abs(norm_r - 0.685) <= half_w:
+                              return (250, 252, 255, 255)
+
+              return (22, 62, 168, 252)
+
+          with open("app/src/main/res/drawable/salli_circle.png", "wb") as f:
+              f.write(make_png(320, 320, draw_badge))
+          PYEOF
 
       - name: Decode sound_b64.txt if provided
         run: |
