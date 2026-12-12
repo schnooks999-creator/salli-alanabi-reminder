@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.example.sallialanabi"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 9
-                  versionName = "1.8"
+                  versionCode = 11
+                  versionName = "1.10"
               }
 
               buildTypes {
@@ -114,7 +114,9 @@ jobs:
           <resources>
               <string name="app_name">صل على النبي ﷺ</string>
               <string name="reminder_text">صلِّ على النبي ﷺ</string>
-              <string name="tts_text">صلِّ على النبي</string>
+              <string name="tts_text">صَلِّ عَلَى النَّبِيِّ</string>
+              <string name="tts_part1">صَلِّ</string>
+              <string name="tts_part2">عَلَى النَّبِيِّ</string>
               <string name="start_service">تفعيل التذكير</string>
               <string name="stop_service">إيقاف التذكير</string>
               <string name="status_on">التذكير شغّال ✅ ويعمل تلقائيًا كل مرة تفتح فيها القفل، حتى بعد إعادة تشغيل الموبايل.</string>
@@ -128,7 +130,12 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android"
               android:shape="oval">
-              <solid android:color="#6610203A" />
+              <gradient
+                  android:type="radial"
+                  android:gradientRadius="150dp"
+                  android:startColor="#665B9BFF"
+                  android:centerColor="#2A5B9BFF"
+                  android:endColor="#005B9BFF" />
           </shape>
           EOF
 
@@ -185,14 +192,16 @@ jobs:
           cat << 'EOF' > app/src/main/res/layout/overlay_reminder.xml
           <?xml version="1.0" encoding="utf-8"?>
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="wrap_content"
-              android:layout_height="wrap_content"
-              android:padding="8dp">
+              android:layout_width="300dp"
+              android:layout_height="300dp"
+              android:background="@drawable/bg_center_halo">
 
               <ImageView
                   android:id="@+id/ivReminder"
-                  android:layout_width="260dp"
-                  android:layout_height="260dp"
+                  android:layout_width="170dp"
+                  android:layout_height="170dp"
+                  android:layout_gravity="center"
+                  android:alpha="0.93"
                   android:contentDescription="@string/reminder_text"
                   android:scaleType="fitCenter"
                   android:src="@drawable/salli_circle" />
@@ -252,18 +261,25 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/example/sallialanabi/ReminderManager.kt
           package com.example.sallialanabi
 
+          import android.animation.ObjectAnimator
+          import android.animation.PropertyValuesHolder
+          import android.animation.ValueAnimator
           import android.content.Context
           import android.graphics.PixelFormat
-          import android.os.Build
+          import android.media.MediaPlayer
           import android.os.Handler
           import android.os.Looper
           import android.os.SystemClock
           import android.provider.Settings
           import android.speech.tts.TextToSpeech
+          import android.speech.tts.Voice
           import android.view.Gravity
           import android.view.LayoutInflater
           import android.view.View
           import android.view.WindowManager
+          import android.view.animation.AccelerateDecelerateInterpolator
+          import android.view.animation.AccelerateInterpolator
+          import android.view.animation.DecelerateInterpolator
           import java.util.Locale
 
           class ReminderManager(private val context: Context) {
@@ -271,8 +287,11 @@ jobs:
               private var overlayView: View? = null
               private var tts: TextToSpeech? = null
               private var ttsReady = false
+              private var player: MediaPlayer? = null
+              private var pulse: ObjectAnimator? = null
               private var lastTriggerTime = 0L
               private val handler = Handler(Looper.getMainLooper())
+              private val hideRunnable = Runnable { fadeOutAndRemove() }
 
               init {
                   initTts()
@@ -282,14 +301,33 @@ jobs:
                   try {
                       tts = TextToSpeech(context.applicationContext) { status ->
                           if (status == TextToSpeech.SUCCESS) {
-                              val arRes = tts?.setLanguage(Locale("ar"))
-                              if (arRes == TextToSpeech.LANG_MISSING_DATA || arRes == TextToSpeech.LANG_NOT_SUPPORTED) {
-                                  tts?.setLanguage(Locale.getDefault())
+                              val engine = tts
+                              if (engine != null) {
+                                  val arRes = engine.setLanguage(Locale("ar"))
+                                  if (arRes == TextToSpeech.LANG_MISSING_DATA || arRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                      engine.setLanguage(Locale.getDefault())
+                                  } else {
+                                      pickBestArabicVoice(engine)
+                                  }
+                                  engine.setSpeechRate(0.55f)
+                                  engine.setPitch(0.8f)
+                                  ttsReady = true
                               }
-                              tts?.setSpeechRate(0.9f)
-                              tts?.setPitch(0.95f)
-                              ttsReady = true
                           }
+                      }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  }
+              }
+
+              private fun pickBestArabicVoice(engine: TextToSpeech) {
+                  try {
+                      val arabic = engine.voices?.filter { it.locale.language == "ar" }
+                      val best = arabic
+                          ?.sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }.thenByDescending { it.quality })
+                          ?.firstOrNull()
+                      if (best != null) {
+                          engine.setVoice(best)
                       }
                   } catch (e: Exception) {
                       e.printStackTrace()
@@ -311,23 +349,58 @@ jobs:
                   }
               }
 
-              private fun speakPhrase() {
-                  val phrase = context.getString(R.string.tts_text)
-                  if (ttsReady) {
-                      try {
-                          tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "salli_utterance")
-                      } catch (e: Exception) {
-                          e.printStackTrace()
+              private fun playRecording(): Boolean {
+                  val resId = context.resources.getIdentifier("salli_voice", "raw", context.packageName)
+                  if (resId == 0) {
+                      return false
+                  }
+                  return try {
+                      player?.release()
+                      player = null
+                      val mp = MediaPlayer.create(context, resId)
+                      if (mp == null) {
+                          false
+                      } else {
+                          mp.setOnCompletionListener {
+                              it.release()
+                              if (player === it) {
+                                  player = null
+                              }
+                          }
+                          player = mp
+                          mp.start()
+                          true
                       }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                      false
+                  }
+              }
+
+              private fun speakPhrase() {
+                  if (playRecording()) {
+                      return
+                  }
+                  val part1 = context.getString(R.string.tts_part1)
+                  val part2 = context.getString(R.string.tts_part2)
+                  if (ttsReady) {
+                      speakParts(part1, part2)
                   } else {
                       initTts()
-                      handler.postDelayed({
-                          try {
-                              tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "salli_utterance_retry")
-                          } catch (e: Exception) {
-                              e.printStackTrace()
-                          }
-                      }, 700L)
+                      handler.postDelayed({ speakParts(part1, part2) }, 900L)
+                  }
+              }
+
+              private fun speakParts(part1: String, part2: String) {
+                  try {
+                      val engine = tts
+                      if (engine != null) {
+                          engine.speak(part1, TextToSpeech.QUEUE_FLUSH, null, "salli_part1")
+                          engine.playSilentUtterance(350L, TextToSpeech.QUEUE_ADD, "salli_gap")
+                          engine.speak(part2, TextToSpeech.QUEUE_ADD, null, "salli_part2")
+                      }
+                  } catch (e: Exception) {
+                      e.printStackTrace()
                   }
               }
 
@@ -347,8 +420,8 @@ jobs:
                   params.gravity = Gravity.CENTER
 
                   view.alpha = 0f
-                  view.scaleX = 0.88f
-                  view.scaleY = 0.88f
+                  view.scaleX = 0.92f
+                  view.scaleY = 0.92f
                   view.setOnClickListener { removeOverlay() }
 
                   try {
@@ -358,11 +431,28 @@ jobs:
                           .alpha(1f)
                           .scaleX(1f)
                           .scaleY(1f)
-                          .setDuration(260L)
+                          .setDuration(900L)
+                          .setInterpolator(DecelerateInterpolator())
                           .start()
 
-                      handler.removeCallbacksAndMessages(null)
-                      handler.postDelayed({ fadeOutAndRemove() }, 3200L)
+                      val badge = view.findViewById<View>(R.id.ivReminder)
+                      if (badge != null) {
+                          val animator = ObjectAnimator.ofPropertyValuesHolder(
+                              badge,
+                              PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.05f),
+                              PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.05f)
+                          )
+                          animator.setDuration(1800L)
+                          animator.setStartDelay(900L)
+                          animator.setRepeatCount(1)
+                          animator.setRepeatMode(ValueAnimator.REVERSE)
+                          animator.setInterpolator(AccelerateDecelerateInterpolator())
+                          animator.start()
+                          pulse = animator
+                      }
+
+                      handler.removeCallbacks(hideRunnable)
+                      handler.postDelayed(hideRunnable, 4800L)
                   } catch (e: Exception) {
                       e.printStackTrace()
                   }
@@ -372,14 +462,18 @@ jobs:
                   val current = overlayView ?: return
                   current.animate()
                       .alpha(0f)
-                      .scaleX(0.94f)
-                      .scaleY(0.94f)
-                      .setDuration(220L)
+                      .scaleX(0.96f)
+                      .scaleY(0.96f)
+                      .setDuration(1000L)
+                      .setInterpolator(AccelerateInterpolator())
                       .withEndAction { removeOverlay() }
                       .start()
               }
 
               fun removeOverlay() {
+                  handler.removeCallbacks(hideRunnable)
+                  pulse?.cancel()
+                  pulse = null
                   val current = overlayView
                   if (current != null) {
                       try {
@@ -396,6 +490,8 @@ jobs:
                   removeOverlay()
                   handler.removeCallbacksAndMessages(null)
                   try {
+                      player?.release()
+                      player = null
                       tts?.stop()
                       tts?.shutdown()
                   } catch (e: Exception) {
@@ -696,6 +792,16 @@ jobs:
               }
           }
           EOF
+
+      - name: Add custom voice if provided
+        run: |
+          if [ -f salli_voice.mp3 ]; then
+            mkdir -p app/src/main/res/raw
+            cp salli_voice.mp3 app/src/main/res/raw/salli_voice.mp3
+            echo "Custom voice added"
+          else
+            echo "No custom voice file, using text-to-speech"
+          fi
 
       - name: Generate circle badge image
         run: |
