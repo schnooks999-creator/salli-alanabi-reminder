@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.example.sallialanabi"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 12
-                  versionName = "1.11"
+                  versionCode = 13
+                  versionName = "1.12"
               }
 
               buildTypes {
@@ -132,7 +132,7 @@ jobs:
               android:shape="oval">
               <gradient
                   android:type="radial"
-                  android:gradientRadius="150dp"
+                  android:gradientRadius="170dp"
                   android:startColor="#665B9BFF"
                   android:centerColor="#2A5B9BFF"
                   android:endColor="#005B9BFF" />
@@ -192,14 +192,14 @@ jobs:
           cat << 'EOF' > app/src/main/res/layout/overlay_reminder.xml
           <?xml version="1.0" encoding="utf-8"?>
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="300dp"
-              android:layout_height="300dp"
+              android:layout_width="340dp"
+              android:layout_height="340dp"
               android:background="@drawable/bg_center_halo">
 
               <ImageView
                   android:id="@+id/ivReminder"
-                  android:layout_width="200dp"
-                  android:layout_height="200dp"
+                  android:layout_width="250dp"
+                  android:layout_height="250dp"
                   android:layout_gravity="center"
                   android:contentDescription="@string/reminder_text"
                   android:scaleType="fitCenter"
@@ -330,7 +330,7 @@ jobs:
 
               fun triggerReminder() {
                   val now = SystemClock.elapsedRealtime()
-                  if (now - lastTriggerTime < 1500L) {
+                  if (now - lastTriggerTime < 6000L) {
                       return
                   }
                   lastTriggerTime = now
@@ -438,22 +438,27 @@ jobs:
                       .alpha(0f)
                       .setDuration(900L)
                       .setInterpolator(AccelerateInterpolator())
-                      .withEndAction { removeOverlay() }
+                      .withEndAction {
+                          if (overlayView === current) {
+                              removeOverlay()
+                          }
+                      }
                       .start()
               }
 
               fun removeOverlay() {
                   handler.removeCallbacks(hideRunnable)
                   val current = overlayView
+                  overlayView = null
                   if (current != null) {
                       try {
+                          current.animate().cancel()
                           val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
                           wm?.removeView(current)
                       } catch (e: Exception) {
                           e.printStackTrace()
                       }
                   }
-                  overlayView = null
               }
 
               fun release() {
