@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.example.sallialanabi"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 11
-                  versionName = "1.10"
+                  versionCode = 12
+                  versionName = "1.11"
               }
 
               buildTypes {
@@ -198,10 +198,9 @@ jobs:
 
               <ImageView
                   android:id="@+id/ivReminder"
-                  android:layout_width="170dp"
-                  android:layout_height="170dp"
+                  android:layout_width="200dp"
+                  android:layout_height="200dp"
                   android:layout_gravity="center"
-                  android:alpha="0.93"
                   android:contentDescription="@string/reminder_text"
                   android:scaleType="fitCenter"
                   android:src="@drawable/salli_circle" />
@@ -261,9 +260,6 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/example/sallialanabi/ReminderManager.kt
           package com.example.sallialanabi
 
-          import android.animation.ObjectAnimator
-          import android.animation.PropertyValuesHolder
-          import android.animation.ValueAnimator
           import android.content.Context
           import android.graphics.PixelFormat
           import android.media.MediaPlayer
@@ -277,7 +273,6 @@ jobs:
           import android.view.LayoutInflater
           import android.view.View
           import android.view.WindowManager
-          import android.view.animation.AccelerateDecelerateInterpolator
           import android.view.animation.AccelerateInterpolator
           import android.view.animation.DecelerateInterpolator
           import java.util.Locale
@@ -288,7 +283,6 @@ jobs:
               private var tts: TextToSpeech? = null
               private var ttsReady = false
               private var player: MediaPlayer? = null
-              private var pulse: ObjectAnimator? = null
               private var lastTriggerTime = 0L
               private val handler = Handler(Looper.getMainLooper())
               private val hideRunnable = Runnable { fadeOutAndRemove() }
@@ -420,8 +414,6 @@ jobs:
                   params.gravity = Gravity.CENTER
 
                   view.alpha = 0f
-                  view.scaleX = 0.92f
-                  view.scaleY = 0.92f
                   view.setOnClickListener { removeOverlay() }
 
                   try {
@@ -429,30 +421,12 @@ jobs:
                       overlayView = view
                       view.animate()
                           .alpha(1f)
-                          .scaleX(1f)
-                          .scaleY(1f)
                           .setDuration(900L)
                           .setInterpolator(DecelerateInterpolator())
                           .start()
 
-                      val badge = view.findViewById<View>(R.id.ivReminder)
-                      if (badge != null) {
-                          val animator = ObjectAnimator.ofPropertyValuesHolder(
-                              badge,
-                              PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.05f),
-                              PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.05f)
-                          )
-                          animator.setDuration(1800L)
-                          animator.setStartDelay(900L)
-                          animator.setRepeatCount(1)
-                          animator.setRepeatMode(ValueAnimator.REVERSE)
-                          animator.setInterpolator(AccelerateDecelerateInterpolator())
-                          animator.start()
-                          pulse = animator
-                      }
-
                       handler.removeCallbacks(hideRunnable)
-                      handler.postDelayed(hideRunnable, 4800L)
+                      handler.postDelayed(hideRunnable, 3800L)
                   } catch (e: Exception) {
                       e.printStackTrace()
                   }
@@ -462,9 +436,7 @@ jobs:
                   val current = overlayView ?: return
                   current.animate()
                       .alpha(0f)
-                      .scaleX(0.96f)
-                      .scaleY(0.96f)
-                      .setDuration(1000L)
+                      .setDuration(900L)
                       .setInterpolator(AccelerateInterpolator())
                       .withEndAction { removeOverlay() }
                       .start()
@@ -472,8 +444,6 @@ jobs:
 
               fun removeOverlay() {
                   handler.removeCallbacks(hideRunnable)
-                  pulse?.cancel()
-                  pulse = null
                   val current = overlayView
                   if (current != null) {
                       try {
@@ -795,10 +765,20 @@ jobs:
 
       - name: Add custom voice if provided
         run: |
-          if [ -f salli_voice.mp3 ]; then
+          FOUND=""
+          EXT=""
+          for name in salli_voice audio; do
+            for ext in mp3 m4a wav ogg aac amr opus; do
+              if [ -z "$FOUND" ] && [ -f "$name.$ext" ]; then
+                FOUND="$name.$ext"
+                EXT="$ext"
+              fi
+            done
+          done
+          if [ -n "$FOUND" ]; then
             mkdir -p app/src/main/res/raw
-            cp salli_voice.mp3 app/src/main/res/raw/salli_voice.mp3
-            echo "Custom voice added"
+            cp "$FOUND" "app/src/main/res/raw/salli_voice.$EXT"
+            echo "Custom voice added as-is from $FOUND"
           else
             echo "No custom voice file, using text-to-speech"
           fi
