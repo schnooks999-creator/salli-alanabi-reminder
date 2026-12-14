@@ -112,7 +112,7 @@ jobs:
 
           cat << 'EOF' > app/src/main/res/values/strings.xml
           <resources>
-              <string name="app_name">صل على النبي ﷺ</string>
+              <string name="app_name">صل على النبي</string>
               <string name="reminder_text">صلِّ على النبي ﷺ</string>
               <string name="tts_text">صَلِّ عَلَى النَّبِيِّ</string>
               <string name="tts_part1">صَلِّ</string>
