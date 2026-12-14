@@ -1053,6 +1053,7 @@ jobs:
                       Prefs.isEnabled(this) && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)),
                       false
                   )
+                  findViewById<ToggleSwitch>(R.id.swStop).setOn(!Prefs.isEnabled(this), false)
 
                   if (Build.VERSION.SDK_INT >= 33) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -1131,6 +1132,7 @@ jobs:
                   val running = isReminderRunning()
                   val on = Prefs.isEnabled(this) && canShow && running
                   findViewById<ToggleSwitch>(R.id.swStart).setOn(on, true)
+                  findViewById<ToggleSwitch>(R.id.swStop).setOn(!Prefs.isEnabled(this) && !running, true)
                   if (pendingStartMessage && on) {
                       pendingStartMessage = false
                       showToast(getString(R.string.msg_on))
