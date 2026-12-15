@@ -816,7 +816,7 @@ jobs:
                   try {
                       wm.addView(view, params)
                       overlayView = view
-                      fade(content, 0f, 1f, 300L)
+                      fade(content, 0f, 1f, 0L)
 
                       handler.removeCallbacks(hideRunnable)
                       handler.postDelayed(hideRunnable, 4200L)
