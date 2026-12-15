@@ -105,6 +105,7 @@ jobs:
               implementation("androidx.core:core-ktx:1.12.0")
               implementation("androidx.appcompat:appcompat:1.6.1")
               implementation("com.google.android.material:material:1.11.0")
+          implementation("androidx.constraintlayout:constraintlayout:2.1.4")
           }
           EOF
 
@@ -598,7 +599,7 @@ jobs:
                   <receiver
                       android:name=".UnlockReceiver"
                       android:enabled="true"
-                      android:exported="true">
+                      android:exported="false">
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
                           <action android:name="android.intent.action.QUICKBOOT_POWERON" />
@@ -635,35 +636,70 @@ jobs:
               private var fadeRunnable: Runnable? = null
               private var tts: TextToSpeech? = null
               private var ttsReady = false
+              private var pendingSpeakUntil = 0L
+              private var ttsGeneration = 0
               private var player: MediaPlayer? = null
               private var lastTriggerTime = 0L
               private val handler = Handler(Looper.getMainLooper())
               private val hideRunnable = Runnable { fadeOutAndRemove() }
-
-              init {
-                  initTts()
-              }
+              private val ttsTimeoutRunnable = Runnable { resetTts() }
 
               private fun initTts() {
+                  if (tts != null) {
+                      return
+                  }
                   try {
+                      val generation = ++ttsGeneration
                       tts = TextToSpeech(context.applicationContext) { status ->
-                          if (status == TextToSpeech.SUCCESS) {
-                              val engine = tts
-                              if (engine != null) {
-                                  val arRes = engine.setLanguage(Locale("ar"))
-                                  if (arRes == TextToSpeech.LANG_MISSING_DATA || arRes == TextToSpeech.LANG_NOT_SUPPORTED) {
-                                      engine.setLanguage(Locale.getDefault())
-                                  } else {
-                                      pickBestArabicVoice(engine)
-                                  }
-                                  engine.setSpeechRate(0.55f)
-                                  engine.setPitch(0.8f)
-                                  ttsReady = true
-                              }
-                          }
+                          handler.post { onTtsInit(generation, status) }
                       }
+                      handler.postDelayed(ttsTimeoutRunnable, 10000L)
                   } catch (e: Exception) {
                       e.printStackTrace()
+                  }
+              }
+
+              private fun resetTts() {
+                  if (ttsReady) {
+                      return
+                  }
+                  try {
+                      tts?.shutdown()
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                  }
+                  tts = null
+                  ttsGeneration++
+              }
+
+              private fun onTtsInit(generation: Int, status: Int) {
+                  if (generation != ttsGeneration) {
+                      return
+                  }
+                  val engine = tts ?: return
+                  handler.removeCallbacks(ttsTimeoutRunnable)
+                  if (status == TextToSpeech.SUCCESS) {
+                      val arRes = engine.setLanguage(Locale("ar"))
+                      if (arRes == TextToSpeech.LANG_MISSING_DATA || arRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                          engine.setLanguage(Locale.getDefault())
+                      } else {
+                          pickBestArabicVoice(engine)
+                      }
+                      engine.setSpeechRate(0.55f)
+                      engine.setPitch(0.8f)
+                      ttsReady = true
+                      if (SystemClock.uptimeMillis() < pendingSpeakUntil) {
+                          pendingSpeakUntil = 0L
+                          speakParts(context.getString(R.string.tts_part1), context.getString(R.string.tts_part2))
+                      }
+                  } else {
+                      try {
+                          engine.shutdown()
+                      } catch (e: Exception) {
+                          e.printStackTrace()
+                      }
+                      tts = null
+                      ttsReady = false
                   }
               }
 
@@ -733,8 +769,8 @@ jobs:
                   if (ttsReady) {
                       speakParts(part1, part2)
                   } else {
+                      pendingSpeakUntil = SystemClock.uptimeMillis() + 5000L
                       initTts()
-                      handler.postDelayed({ speakParts(part1, part2) }, 900L)
                   }
               }
 
@@ -1022,7 +1058,7 @@ jobs:
 
                   val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
                   if (Build.VERSION.SDK_INT >= 33) {
-                      registerReceiver(unlockReceiver, filter, Context.RECEIVER_EXPORTED)
+                      registerReceiver(unlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
                   } else {
                       registerReceiver(unlockReceiver, filter)
                   }
