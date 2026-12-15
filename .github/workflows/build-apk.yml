@@ -128,9 +128,6 @@ jobs:
               <string name="msg_on">تم تفعيل التذكير بنجاح</string>
               <string name="msg_off">تم ايقاف التذكير بنجاح</string>
               <string name="signature">ABD ALJAWAD</string>
-              <string name="battery_title">السماح بالتشغيل في الخلفية</string>
-              <string name="battery_deny">رفض</string>
-              <string name="battery_allow">سماح</string>
           </resources>
           EOF
 
@@ -467,101 +464,6 @@ jobs:
           </shape>
           EOF
 
-          cat << 'EOF' > app/src/main/res/layout/dialog_battery.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="#ECECEF">
-
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_gravity="center"
-                  android:layout_marginLeft="32dp"
-                  android:layout_marginRight="32dp"
-                  android:background="@drawable/bg_dialog_card"
-                  android:elevation="6dp"
-                  android:layoutDirection="rtl"
-                  android:orientation="vertical"
-                  android:padding="24dp">
-
-                  <TextView
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:gravity="center"
-                      android:text="@string/battery_title"
-                      android:textColor="#2B2B2E"
-                      android:textSize="18sp"
-                      android:textStyle="bold" />
-
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="24dp"
-                      android:orientation="horizontal">
-
-                      <TextView
-                          android:id="@+id/btnBatteryDeny"
-                          android:layout_width="0dp"
-                          android:layout_height="48dp"
-                          android:layout_weight="1"
-                          android:background="@drawable/bg_btn_deny"
-                          android:gravity="center"
-                          android:text="@string/battery_deny"
-                          android:textColor="#4A4A4F"
-                          android:textSize="16sp"
-                          android:textStyle="bold"
-                          android:clickable="true"
-                          android:focusable="true" />
-
-                      <TextView
-                          android:id="@+id/btnBatteryAllow"
-                          android:layout_width="0dp"
-                          android:layout_height="48dp"
-                          android:layout_weight="1"
-                          android:layout_marginStart="14dp"
-                          android:background="@drawable/bg_btn_allow"
-                          android:gravity="center"
-                          android:text="@string/battery_allow"
-                          android:textColor="#FFFFFF"
-                          android:textSize="16sp"
-                          android:textStyle="bold"
-                          android:clickable="true"
-                          android:focusable="true" />
-                  </LinearLayout>
-              </LinearLayout>
-          </FrameLayout>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/drawable/bg_dialog_card.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <corners android:radius="24dp" />
-              <solid android:color="#FFFFFF" />
-          </shape>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/drawable/bg_btn_deny.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <corners android:radius="24dp" />
-              <solid android:color="#FFFFFF" />
-              <stroke android:width="1dp" android:color="#C9C9CF" />
-          </shape>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/drawable/bg_btn_allow.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <corners android:radius="24dp" />
-              <solid android:color="#2FA56A" />
-          </shape>
-          EOF
-
           cat << 'EOF' > app/src/main/res/drawable/bg_toast.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android"
@@ -665,7 +567,6 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
               <application
                   android:allowBackup="true"
@@ -1253,7 +1154,6 @@ jobs:
 
           import android.Manifest
           import android.app.ActivityManager
-          import android.app.Dialog
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
@@ -1262,10 +1162,8 @@ jobs:
           import android.os.Bundle
           import android.os.Handler
           import android.os.Looper
-          import android.os.PowerManager
           import android.provider.Settings
           import android.view.View
-          import android.view.ViewGroup
           import android.widget.TextView
           import androidx.appcompat.app.AppCompatActivity
           import androidx.core.app.ActivityCompat
@@ -1279,7 +1177,6 @@ jobs:
               private var pendingStopMessage = false
               private val syncRunnable = Runnable { syncSwitches() }
               private val hideToastRunnable = Runnable { hideToast() }
-              private var batteryDialog: Dialog? = null
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -1326,8 +1223,6 @@ jobs:
               }
 
               override fun onDestroy() {
-                  batteryDialog?.dismiss()
-                  batteryDialog = null
                   uiHandler.removeCallbacksAndMessages(null)
                   super.onDestroy()
               }
@@ -1354,15 +1249,6 @@ jobs:
                       return
                   }
 
-                  if (Build.VERSION.SDK_INT >= 23 && !Prefs.getFlag(this, "asked_battery")) {
-                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                      if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                          Prefs.setFlag(this, "asked_battery", true)
-                          showBatteryDialog(fromButton)
-                          return
-                      }
-                  }
-
                   try {
                       val serviceIntent = Intent(this, ReminderService::class.java)
                       ContextCompat.startForegroundService(this, serviceIntent)
@@ -1370,32 +1256,6 @@ jobs:
                       e.printStackTrace()
                   }
                   updateStatus()
-              }
-
-              private fun showBatteryDialog(fromButton: Boolean) {
-                  val dialog = Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
-                  dialog.setContentView(R.layout.dialog_battery)
-                  dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                  dialog.findViewById<View>(R.id.btnBatteryDeny).setOnClickListener {
-                      dialog.dismiss()
-                      proceed(fromButton)
-                  }
-                  dialog.findViewById<View>(R.id.btnBatteryAllow).setOnClickListener {
-                      dialog.dismiss()
-                      try {
-                          val intent = Intent(
-                              Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                              Uri.parse("package:" + packageName)
-                          )
-                          startActivity(intent)
-                      } catch (e: Exception) {
-                          e.printStackTrace()
-                          proceed(fromButton)
-                      }
-                  }
-                  dialog.setOnCancelListener { proceed(fromButton) }
-                  batteryDialog = dialog
-                  dialog.show()
               }
 
               @Suppress("DEPRECATION")
