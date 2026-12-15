@@ -567,6 +567,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
               <application
                   android:allowBackup="true"
@@ -900,6 +901,16 @@ jobs:
                       if (callback != null) {
                           callback()
                       }
+                  } else if (action == ReminderService.ACTION_WATCHDOG) {
+                      if (Prefs.isEnabled(context)) {
+                          ReminderService.scheduleWatchdog(context.applicationContext)
+                          try {
+                              val serviceIntent = Intent(context, ReminderService::class.java)
+                              ContextCompat.startForegroundService(context, serviceIntent)
+                          } catch (e: Exception) {
+                              e.printStackTrace()
+                          }
+                      }
                   } else if (action == Intent.ACTION_BOOT_COMPLETED ||
                       action == "android.intent.action.QUICKBOOT_POWERON" ||
                       action == Intent.ACTION_MY_PACKAGE_REPLACED
@@ -920,10 +931,12 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/example/sallialanabi/ReminderService.kt
           package com.example.sallialanabi
 
+          import android.app.AlarmManager
           import android.app.KeyguardManager
           import android.app.Notification
           import android.app.NotificationChannel
           import android.app.NotificationManager
+          import android.app.PendingIntent
           import android.app.Service
           import android.content.Context
           import android.content.Intent
@@ -933,10 +946,36 @@ jobs:
           import android.os.Handler
           import android.os.IBinder
           import android.os.Looper
+          import android.os.SystemClock
           import androidx.core.app.NotificationCompat
           import androidx.core.content.ContextCompat
 
           class ReminderService : Service() {
+
+              companion object {
+                  const val ACTION_WATCHDOG = "com.example.sallialanabi.WATCHDOG"
+
+                  fun scheduleWatchdog(context: Context) {
+                      try {
+                          val intent = Intent(context, UnlockReceiver::class.java).setAction(ACTION_WATCHDOG)
+                          val pending = PendingIntent.getBroadcast(
+                              context,
+                              1,
+                              intent,
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                          )
+                          val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                          val at = SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_FIFTEEN_MINUTES
+                          if (Build.VERSION.SDK_INT >= 23) {
+                              alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pending)
+                          } else {
+                              alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pending)
+                          }
+                      } catch (e: Exception) {
+                          e.printStackTrace()
+                      }
+                  }
+              }
 
               private lateinit var reminderManager: ReminderManager
               private lateinit var unlockReceiver: UnlockReceiver
@@ -996,6 +1035,7 @@ jobs:
               }
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  scheduleWatchdog(applicationContext)
                   return START_STICKY
               }
 
@@ -1123,6 +1163,7 @@ jobs:
           import android.os.Bundle
           import android.os.Handler
           import android.os.Looper
+          import android.os.PowerManager
           import android.provider.Settings
           import android.view.View
           import android.widget.TextView
@@ -1208,6 +1249,23 @@ jobs:
                       }
                       updateStatus()
                       return
+                  }
+
+                  if (Build.VERSION.SDK_INT >= 23 && !Prefs.getFlag(this, "asked_battery")) {
+                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                      if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                          Prefs.setFlag(this, "asked_battery", true)
+                          try {
+                              val intent = Intent(
+                                  Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                  Uri.parse("package:" + packageName)
+                              )
+                              startActivity(intent)
+                              return
+                          } catch (e: Exception) {
+                              e.printStackTrace()
+                          }
+                      }
                   }
 
                   try {
