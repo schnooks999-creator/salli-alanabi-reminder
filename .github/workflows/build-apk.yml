@@ -719,9 +719,6 @@ jobs:
 
               fun triggerReminder() {
                   val now = SystemClock.elapsedRealtime()
-                  if (now - lastTriggerTime < 6000L) {
-                      return
-                  }
                   lastTriggerTime = now
 
                   handler.post {
