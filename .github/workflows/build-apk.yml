@@ -751,6 +751,9 @@ jobs:
                               }
                           }
                           player = mp
+                          if (mp.duration > 400) {
+                              mp.seekTo(200)
+                          }
                           mp.start()
                           true
                       }
