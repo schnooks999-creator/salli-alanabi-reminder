@@ -1295,8 +1295,8 @@ jobs:
                   window.statusBarColor = 0xFF111725.toInt()
                   window.navigationBarColor = 0xFF111725.toInt()
                   WindowCompat.getInsetsController(window, window.decorView).apply {
-                      isAppearanceLightStatusBar = false
-                      isAppearanceLightNavigationBar = false
+                      isAppearanceLightStatusBars = false
+                      isAppearanceLightNavigationBars = false
                   }
                   findViewById<View>(R.id.swStart).setOnClickListener { findViewById<View>(R.id.btnStart).performClick() }
                   findViewById<View>(R.id.swStop).setOnClickListener { findViewById<View>(R.id.btnStop).performClick() }
