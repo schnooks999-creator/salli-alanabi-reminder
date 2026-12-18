@@ -396,63 +396,6 @@ jobs:
                       app:layout_constraintLeft_toLeftOf="parent"
                       app:layout_constraintRight_toRightOf="parent" />
 
-                  <LinearLayout
-                      android:id="@+id/toastBox"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:gravity="center_vertical"
-                      android:orientation="horizontal"
-                      android:visibility="invisible"
-                      app:layout_constraintLeft_toLeftOf="parent"
-                      app:layout_constraintRight_toRightOf="parent"
-                      app:layout_constraintTop_toBottomOf="@id/tvAppTitle">
-
-                      <ImageView
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:importantForAccessibility="no"
-                          android:src="@drawable/ic_burst_left" />
-
-                      <LinearLayout
-                          android:layout_width="wrap_content"
-                          android:layout_height="58dp"
-                          android:layout_marginLeft="8dp"
-                          android:layout_marginRight="8dp"
-                          android:background="@drawable/bg_toast"
-                          android:elevation="4dp"
-                          android:gravity="center_vertical"
-                          android:orientation="horizontal"
-                          android:paddingLeft="16dp"
-                          android:paddingRight="20dp">
-
-                          <ImageView
-                              android:layout_width="34dp"
-                              android:layout_height="34dp"
-                              android:importantForAccessibility="no"
-                              android:src="@drawable/ic_check" />
-
-                          <View
-                              android:layout_width="1.5dp"
-                              android:layout_height="30dp"
-                              android:layout_marginLeft="14dp"
-                              android:layout_marginRight="14dp"
-                              android:background="#9B6CF0" />
-
-                          <TextView
-                              android:id="@+id/tvToast"
-                              android:layout_width="wrap_content"
-                              android:layout_height="wrap_content"
-                              android:textColor="#FFFFFF"
-                              android:textSize="15sp" />
-                      </LinearLayout>
-
-                      <ImageView
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:importantForAccessibility="no"
-                          android:src="@drawable/ic_burst_right" />
-                  </LinearLayout>
               </androidx.constraintlayout.widget.ConstraintLayout>
           </ScrollView>
           EOF
@@ -1352,7 +1295,6 @@ jobs:
               private var pendingStartMessage = false
               private var pendingStopMessage = false
               private val syncRunnable = Runnable { syncSwitches() }
-              private val hideToastRunnable = Runnable { hideToast() }
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -1450,30 +1392,10 @@ jobs:
                   findViewById<ToggleSwitch>(R.id.swStop).setOn(Prefs.getFlag(this, "user_stopped") && !Prefs.isEnabled(this) && !running, true)
                   if (pendingStartMessage && on) {
                       pendingStartMessage = false
-                      showToast(getString(R.string.msg_on))
                   }
                   if (pendingStopMessage && !Prefs.isEnabled(this) && !running) {
                       pendingStopMessage = false
-                      showToast(getString(R.string.msg_off))
                   }
-              }
-
-              private fun showToast(message: String) {
-                  findViewById<TextView>(R.id.tvToast).text = message
-                  val box = findViewById<View>(R.id.toastBox)
-                  uiHandler.removeCallbacks(hideToastRunnable)
-                  box.animate().cancel()
-                  box.alpha = 0f
-                  box.visibility = View.VISIBLE
-                  box.animate().alpha(1f).setDuration(250L).start()
-                  uiHandler.postDelayed(hideToastRunnable, 2500L)
-              }
-
-              private fun hideToast() {
-                  val box = findViewById<View>(R.id.toastBox)
-                  box.animate().alpha(0f).setDuration(350L)
-                      .withEndAction { box.visibility = View.INVISIBLE }
-                      .start()
               }
 
               private fun updateStatus() {
