@@ -145,6 +145,79 @@ jobs:
           </shape>
           EOF
 
+          cat << 'EOF' > app/src/main/res/drawable/ring_outer.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#00000000" />
+              <stroke android:width="1dp" android:color="#24F2B84B" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ring_mid.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#00000000" />
+              <stroke android:width="1dp" android:color="#42F2B84B" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/disk_gold.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#F2B84B" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/dot_gold.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#F2B84B" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_capsule.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#192438" />
+              <corners android:radius="34dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_bell_line.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="68dp"
+              android:height="68dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#00000000"
+                  android:pathData="M12,2.4 L12,3.6"
+                  android:strokeColor="#101826"
+                  android:strokeLineCap="round"
+                  android:strokeWidth="1.3" />
+              <path
+                  android:fillColor="#00000000"
+                  android:pathData="M6.2,17 L6.2,10.5 A5.8,5.8 0 0 1 17.8,10.5 L17.8,17"
+                  android:strokeColor="#101826"
+                  android:strokeLineCap="round"
+                  android:strokeLineJoin="round"
+                  android:strokeWidth="1.3" />
+              <path
+                  android:fillColor="#00000000"
+                  android:pathData="M4.2,17.8 L19.8,17.8"
+                  android:strokeColor="#101826"
+                  android:strokeLineCap="round"
+                  android:strokeWidth="1.3" />
+              <path
+                  android:fillColor="#00000000"
+                  android:pathData="M9.8,20.2 A2.2,2.2 0 0 0 14.2,20.2"
+                  android:strokeColor="#101826"
+                  android:strokeLineCap="round"
+                  android:strokeWidth="1.3" />
+          </vector>
+          EOF
+
           cat << 'EOF' > app/src/main/res/layout/activity_main.xml
           <?xml version="1.0" encoding="utf-8"?>
           <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -152,22 +225,57 @@ jobs:
               android:layout_width="match_parent"
               android:layout_height="match_parent"
               android:layoutDirection="ltr"
-              android:background="@drawable/bg_screen"
+              android:background="#101826"
               android:fillViewport="true"
               android:overScrollMode="never"
               android:scrollbars="none">
 
-              <LinearLayout
+              <androidx.constraintlayout.widget.ConstraintLayout
                   android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:orientation="vertical">
+                  android:layout_height="match_parent"
+                  android:minHeight="720dp"
+                  android:paddingLeft="28dp"
+                  android:paddingTop="56dp"
+                  android:paddingRight="28dp"
+                  android:paddingBottom="36dp">
 
-                  <ImageView
-                      android:layout_width="match_parent"
+                  <com.example.sallialanabi.PlexTextView
+                      android:id="@+id/tvAppTitle"
+                      android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:adjustViewBounds="true"
-                      android:importantForAccessibility="no"
-                      android:src="@drawable/header_art" />
+                      android:includeFontPadding="false"
+                      android:tag="semibold"
+                      android:text="المنبه"
+                      android:textColor="#F5F1E8"
+                      android:textSize="18sp"
+                      app:layout_constraintRight_toRightOf="parent"
+                      app:layout_constraintTop_toTopOf="parent" />
+
+                  <LinearLayout
+                      android:id="@+id/statusGroup"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:gravity="center_vertical"
+                      android:orientation="horizontal"
+                      app:layout_constraintBottom_toBottomOf="@id/tvAppTitle"
+                      app:layout_constraintLeft_toLeftOf="parent"
+                      app:layout_constraintTop_toTopOf="@id/tvAppTitle">
+
+                      <com.example.sallialanabi.PlexTextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:includeFontPadding="false"
+                          android:tag="medium"
+                          android:text="شغال"
+                          android:textColor="#F2B84B"
+                          android:textSize="14sp" />
+
+                      <View
+                          android:layout_width="8dp"
+                          android:layout_height="8dp"
+                          android:layout_marginLeft="8dp"
+                          android:background="@drawable/dot_gold" />
+                  </LinearLayout>
 
                   <TextView
                       android:id="@+id/tvStatus"
@@ -175,268 +283,177 @@ jobs:
                       android:layout_height="wrap_content"
                       android:visibility="gone" />
 
-                  <View
-                      android:layout_width="match_parent"
-                      android:layout_height="2dp" />
-
-                  <androidx.constraintlayout.widget.ConstraintLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:clipChildren="false"
-                      android:clipToPadding="false">
-
-                      <androidx.constraintlayout.widget.ConstraintLayout
-                          android:id="@+id/btnStart"
-                          android:layout_width="0dp"
-                          android:layout_height="0dp"
-                          android:background="@drawable/card_art"
-                          android:clickable="true"
-                          android:focusable="true"
-                          app:layout_constraintWidth_percent="0.9710"
-                          app:layout_constraintDimensionRatio="H,1138:376"
-                          app:layout_constraintHorizontal_bias="0.9706"
-                          app:layout_constraintLeft_toLeftOf="parent"
-                          app:layout_constraintRight_toRightOf="parent"
-                          app:layout_constraintTop_toTopOf="parent">
-
-                          <View
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.1880"
-                              app:layout_constraintDimensionRatio="H,214:214"
-                              app:layout_constraintHorizontal_bias="0.0985"
-                              app:layout_constraintVertical_bias="0.3395"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:background="@drawable/bg_icon_circle" />
-
-                          <ImageView
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.1248"
-                              app:layout_constraintDimensionRatio="H,142:142"
-                              app:layout_constraintHorizontal_bias="0.1275"
-                              app:layout_constraintVertical_bias="0.3889"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:importantForAccessibility="no"
-                              android:scaleType="fitCenter"
-                              android:src="@drawable/ic_alarm" />
-
-                          <View
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.0062"
-                              app:layout_constraintDimensionRatio="H,7:192"
-                              app:layout_constraintHorizontal_bias="0.3219"
-                              app:layout_constraintVertical_bias="0.3587"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:background="#B08CD8" />
-
-                          <ImageView
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.2206"
-                              app:layout_constraintDimensionRatio="H,251:112"
-                              app:layout_constraintHorizontal_bias="0.4825"
-                              app:layout_constraintVertical_bias="0.4015"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:contentDescription="@string/label_on"
-                              android:scaleType="fitCenter"
-                              android:src="@drawable/label_on_art" />
-
-                          <com.example.sallialanabi.ToggleSwitch
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.2909"
-                              app:layout_constraintDimensionRatio="H,331:191"
-                              app:layout_constraintHorizontal_bias="0.9046"
-                              app:layout_constraintVertical_bias="0.3621"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:id="@+id/swStart" />
-                      </androidx.constraintlayout.widget.ConstraintLayout>
-                  </androidx.constraintlayout.widget.ConstraintLayout>
-
-                  <View
-                      android:layout_width="match_parent"
-                      android:layout_height="2dp" />
-
-                  <androidx.constraintlayout.widget.ConstraintLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:clipChildren="false"
-                      android:clipToPadding="false">
-
-                      <androidx.constraintlayout.widget.ConstraintLayout
-                          android:id="@+id/btnStop"
-                          android:layout_width="0dp"
-                          android:layout_height="0dp"
-                          android:background="@drawable/card_art"
-                          android:clickable="true"
-                          android:focusable="true"
-                          app:layout_constraintWidth_percent="0.9710"
-                          app:layout_constraintDimensionRatio="H,1138:376"
-                          app:layout_constraintHorizontal_bias="0.9706"
-                          app:layout_constraintLeft_toLeftOf="parent"
-                          app:layout_constraintRight_toRightOf="parent"
-                          app:layout_constraintTop_toTopOf="parent">
-
-                          <View
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.1880"
-                              app:layout_constraintDimensionRatio="H,214:214"
-                              app:layout_constraintHorizontal_bias="0.0985"
-                              app:layout_constraintVertical_bias="0.3395"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:background="@drawable/bg_icon_circle" />
-
-                          <ImageView
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.1248"
-                              app:layout_constraintDimensionRatio="H,142:142"
-                              app:layout_constraintHorizontal_bias="0.1275"
-                              app:layout_constraintVertical_bias="0.3889"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:importantForAccessibility="no"
-                              android:scaleType="fitCenter"
-                              android:src="@drawable/ic_ban" />
-
-                          <View
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.0062"
-                              app:layout_constraintDimensionRatio="H,7:192"
-                              app:layout_constraintHorizontal_bias="0.3219"
-                              app:layout_constraintVertical_bias="0.3587"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:background="#B08CD8" />
-
-                          <ImageView
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.2135"
-                              app:layout_constraintDimensionRatio="H,243:127"
-                              app:layout_constraintHorizontal_bias="0.4804"
-                              app:layout_constraintVertical_bias="0.3615"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:contentDescription="@string/label_off"
-                              android:scaleType="fitCenter"
-                              android:src="@drawable/label_off_art" />
-
-                          <com.example.sallialanabi.ToggleSwitch
-                              android:layout_width="0dp"
-                              android:layout_height="0dp"
-                              app:layout_constraintWidth_percent="0.2909"
-                              app:layout_constraintDimensionRatio="H,331:191"
-                              app:layout_constraintHorizontal_bias="0.9046"
-                              app:layout_constraintVertical_bias="0.3621"
-                              app:layout_constraintLeft_toLeftOf="parent"
-                              app:layout_constraintRight_toRightOf="parent"
-                              app:layout_constraintTop_toTopOf="parent"
-                              app:layout_constraintBottom_toBottomOf="parent"
-                              android:id="@+id/swStop" />
-                      </androidx.constraintlayout.widget.ConstraintLayout>
-                  </androidx.constraintlayout.widget.ConstraintLayout>
-
                   <FrameLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="62dp">
+                      android:id="@+id/ringsBox"
+                      android:layout_width="300dp"
+                      android:layout_height="300dp"
+                      android:importantForAccessibility="no"
+                      app:layout_constraintBottom_toTopOf="@id/tvTitle"
+                      app:layout_constraintLeft_toLeftOf="parent"
+                      app:layout_constraintRight_toRightOf="parent"
+                      app:layout_constraintTop_toBottomOf="@id/tvAppTitle">
 
-                      <LinearLayout
-                          android:id="@+id/toastBox"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
+                      <View
+                          android:layout_width="300dp"
+                          android:layout_height="300dp"
                           android:layout_gravity="center"
-                          android:gravity="center_vertical"
-                          android:orientation="horizontal"
-                          android:visibility="invisible">
+                          android:background="@drawable/ring_outer" />
 
-                          <ImageView
-                              android:layout_width="wrap_content"
-                              android:layout_height="wrap_content"
-                              android:importantForAccessibility="no"
-                              android:src="@drawable/ic_burst_left" />
+                      <View
+                          android:layout_width="220dp"
+                          android:layout_height="220dp"
+                          android:layout_gravity="center"
+                          android:background="@drawable/ring_mid" />
 
-                          <LinearLayout
-                              android:layout_width="wrap_content"
-                              android:layout_height="58dp"
-                              android:layout_marginLeft="8dp"
-                              android:layout_marginRight="8dp"
-                              android:background="@drawable/bg_toast"
-                              android:elevation="4dp"
-                              android:gravity="center_vertical"
-                              android:orientation="horizontal"
-                              android:paddingLeft="16dp"
-                              android:paddingRight="20dp">
+                      <View
+                          android:layout_width="168dp"
+                          android:layout_height="168dp"
+                          android:layout_gravity="center"
+                          android:background="@drawable/disk_gold" />
 
-                              <ImageView
-                                  android:layout_width="34dp"
-                                  android:layout_height="34dp"
-                                  android:importantForAccessibility="no"
-                                  android:src="@drawable/ic_check" />
-
-                              <View
-                                  android:layout_width="1.5dp"
-                                  android:layout_height="30dp"
-                                  android:layout_marginLeft="14dp"
-                                  android:layout_marginRight="14dp"
-                                  android:background="#9B6CF0" />
-
-                              <TextView
-                                  android:id="@+id/tvToast"
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:textColor="#FFFFFF"
-                                  android:textSize="15sp" />
-                          </LinearLayout>
-
-                          <ImageView
-                              android:layout_width="wrap_content"
-                              android:layout_height="wrap_content"
-                              android:importantForAccessibility="no"
-                              android:src="@drawable/ic_burst_right" />
-                      </LinearLayout>
+                      <ImageView
+                          android:layout_width="68dp"
+                          android:layout_height="68dp"
+                          android:layout_gravity="center"
+                          android:importantForAccessibility="no"
+                          android:src="@drawable/ic_bell_line" />
                   </FrameLayout>
 
-                  <View
-                      android:layout_width="match_parent"
-                      android:layout_height="0dp"
-                      android:layout_weight="1" />
-
-                  <ImageView
-                      android:layout_width="match_parent"
+                  <com.example.sallialanabi.PlexTextView
+                      android:id="@+id/tvTitle"
+                      android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:adjustViewBounds="true"
-                      android:contentDescription="@string/signature"
-                      android:src="@drawable/footer_art" />
-              </LinearLayout>
+                      android:layout_marginBottom="40dp"
+                      android:includeFontPadding="false"
+                      android:tag="bold"
+                      android:text="المنبه شغال"
+                      android:textColor="#F5F1E8"
+                      android:textSize="34sp"
+                      app:layout_constraintBottom_toTopOf="@id/capsule"
+                      app:layout_constraintLeft_toLeftOf="parent"
+                      app:layout_constraintRight_toRightOf="parent" />
+
+                  <LinearLayout
+                      android:id="@+id/capsule"
+                      android:layout_width="match_parent"
+                      android:layout_height="68dp"
+                      android:layout_marginBottom="32dp"
+                      android:background="@drawable/bg_capsule"
+                      android:orientation="horizontal"
+                      android:padding="6dp"
+                      app:layout_constraintBottom_toTopOf="@id/tvFooter"
+                      app:layout_constraintLeft_toLeftOf="parent"
+                      app:layout_constraintRight_toRightOf="parent">
+
+                      <FrameLayout
+                          android:id="@+id/btnStop"
+                          android:layout_width="0dp"
+                          android:layout_height="56dp"
+                          android:layout_weight="1"
+                          android:clickable="true"
+                          android:focusable="true">
+
+                          <com.example.sallialanabi.ToggleSwitch
+                              android:id="@+id/swStop"
+                              android:layout_width="match_parent"
+                              android:layout_height="match_parent"
+                              android:text="@string/label_off"
+                              android:textStyle="normal" />
+                      </FrameLayout>
+
+                      <View
+                          android:layout_width="6dp"
+                          android:layout_height="match_parent" />
+
+                      <FrameLayout
+                          android:id="@+id/btnStart"
+                          android:layout_width="0dp"
+                          android:layout_height="56dp"
+                          android:layout_weight="1"
+                          android:clickable="true"
+                          android:focusable="true">
+
+                          <com.example.sallialanabi.ToggleSwitch
+                              android:id="@+id/swStart"
+                              android:layout_width="match_parent"
+                              android:layout_height="match_parent"
+                              android:text="@string/label_on"
+                              android:textStyle="bold" />
+                      </FrameLayout>
+                  </LinearLayout>
+
+                  <com.example.sallialanabi.PlexTextView
+                      android:id="@+id/tvFooter"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:includeFontPadding="false"
+                      android:letterSpacing="0.25"
+                      android:tag="medium"
+                      android:text="@string/signature"
+                      android:textColor="#8693AA"
+                      android:textSize="12sp"
+                      app:layout_constraintBottom_toBottomOf="parent"
+                      app:layout_constraintLeft_toLeftOf="parent"
+                      app:layout_constraintRight_toRightOf="parent" />
+
+                  <LinearLayout
+                      android:id="@+id/toastBox"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="12dp"
+                      android:gravity="center_vertical"
+                      android:orientation="horizontal"
+                      android:visibility="invisible"
+                      app:layout_constraintLeft_toLeftOf="parent"
+                      app:layout_constraintRight_toRightOf="parent"
+                      app:layout_constraintTop_toBottomOf="@id/tvAppTitle">
+
+                      <ImageView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:importantForAccessibility="no"
+                          android:src="@drawable/ic_burst_left" />
+
+                      <LinearLayout
+                          android:layout_width="wrap_content"
+                          android:layout_height="58dp"
+                          android:layout_marginLeft="8dp"
+                          android:layout_marginRight="8dp"
+                          android:background="@drawable/bg_toast"
+                          android:elevation="4dp"
+                          android:gravity="center_vertical"
+                          android:orientation="horizontal"
+                          android:paddingLeft="16dp"
+                          android:paddingRight="20dp">
+
+                          <ImageView
+                              android:layout_width="34dp"
+                              android:layout_height="34dp"
+                              android:importantForAccessibility="no"
+                              android:src="@drawable/ic_check" />
+
+                          <View
+                              android:layout_width="1.5dp"
+                              android:layout_height="30dp"
+                              android:layout_marginLeft="14dp"
+                              android:layout_marginRight="14dp"
+                              android:background="#9B6CF0" />
+
+                          <TextView
+                              android:id="@+id/tvToast"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:textColor="#FFFFFF"
+                              android:textSize="15sp" />
+                      </LinearLayout>
+
+                      <ImageView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:importantForAccessibility="no"
+                          android:src="@drawable/ic_burst_right" />
+                  </LinearLayout>
+              </androidx.constraintlayout.widget.ConstraintLayout>
           </ScrollView>
           EOF
 
@@ -1188,15 +1205,33 @@ jobs:
           import android.graphics.Paint
           import android.graphics.RectF
           import android.util.AttributeSet
+          import android.util.TypedValue
           import android.view.View
 
           class ToggleSwitch(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
               private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+              private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
               private val track = RectF()
+              private var label = ""
               private var on = false
               private var progress = 0f
               private var animator: ValueAnimator? = null
+
+              init {
+                  val a = context.obtainStyledAttributes(
+                      attrs,
+                      intArrayOf(android.R.attr.textStyle, android.R.attr.text)
+                  )
+                  label = a.getString(1) ?: ""
+                  val bold = a.getInt(0, 0) == 1
+                  a.recycle()
+                  textPaint.typeface = PlexFont.get(context, if (bold) "bold" else "medium")
+                  textPaint.textSize = TypedValue.applyDimension(
+                      TypedValue.COMPLEX_UNIT_SP, 17f, resources.displayMetrics
+                  )
+                  textPaint.textAlign = Paint.Align.CENTER
+              }
 
               fun setOn(value: Boolean, animate: Boolean) {
                   if (value == on) {
@@ -1233,18 +1268,59 @@ jobs:
                   val h = height.toFloat()
                   val w = width.toFloat()
                   track.set(0f, 0f, w, h)
-                  paint.color = blend(Color.rgb(209, 209, 209), Color.rgb(11, 184, 99))
+                  paint.color = Color.argb((255 * progress).toInt(), 242, 184, 75)
                   canvas.drawRoundRect(track, h / 2f, h / 2f, paint)
 
-                  val radius = h * 0.365f
-                  val inset = h * 0.145f
-                  val right = w - inset - radius
-                  val left = inset + radius
-                  val x = right + (left - right) * progress
-                  paint.color = Color.argb(45, 0, 0, 0)
-                  canvas.drawCircle(x, h / 2f + h * 0.045f, radius * 1.02f, paint)
-                  paint.color = Color.WHITE
-                  canvas.drawCircle(x, h / 2f, radius, paint)
+                  textPaint.color = blend(Color.rgb(197, 206, 221), Color.rgb(16, 24, 38))
+                  val metrics = textPaint.fontMetrics
+                  val baseline = h / 2f - (metrics.ascent + metrics.descent) / 2f
+                  canvas.drawText(label, w / 2f, baseline, textPaint)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/sallialanabi/PlexFont.kt
+          package com.example.sallialanabi
+
+          import android.content.Context
+          import android.graphics.Typeface
+
+          object PlexFont {
+              private val cache = HashMap<String, Typeface>()
+
+              fun get(context: Context, weight: String): Typeface {
+                  val cached = cache[weight]
+                  if (cached != null) {
+                      return cached
+                  }
+                  val file = when (weight) {
+                      "bold" -> "IBMPlexSansArabic-Bold.ttf"
+                      "semibold" -> "IBMPlexSansArabic-SemiBold.ttf"
+                      "medium" -> "IBMPlexSansArabic-Medium.ttf"
+                      else -> "IBMPlexSansArabic-Regular.ttf"
+                  }
+                  val typeface = try {
+                      Typeface.createFromAsset(context.applicationContext.assets, "fonts/" + file)
+                  } catch (e: Exception) {
+                      val heavy = weight == "bold" || weight == "semibold"
+                      Typeface.create("sans-serif", if (heavy) Typeface.BOLD else Typeface.NORMAL)
+                  }
+                  cache[weight] = typeface
+                  return typeface
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/sallialanabi/PlexTextView.kt
+          package com.example.sallialanabi
+
+          import android.content.Context
+          import android.util.AttributeSet
+          import androidx.appcompat.widget.AppCompatTextView
+
+          class PlexTextView(context: Context, attrs: AttributeSet?) : AppCompatTextView(context, attrs) {
+              init {
+                  typeface = PlexFont.get(context, (tag as? String) ?: "regular")
               }
           }
           EOF
@@ -1283,7 +1359,7 @@ jobs:
                   setContentView(R.layout.activity_main)
                   tvStatus = findViewById(R.id.tvStatus)
 
-                  window.statusBarColor = 0xFF4E2A8C.toInt()
+                  window.statusBarColor = 0xFF101826.toInt()
                   findViewById<View>(R.id.swStart).setOnClickListener { findViewById<View>(R.id.btnStart).performClick() }
                   findViewById<View>(R.id.swStop).setOnClickListener { findViewById<View>(R.id.btnStop).performClick() }
                   findViewById<ToggleSwitch>(R.id.swStart).setOn(
@@ -4581,6 +4657,14 @@ jobs:
           2X1d8R/Q1PhuqZRFSiKXT5LheUV2Zxf/GxRrjpbWZ34OfLaXFHZjZO9/KNafJS2LIsc9wcR1spu76A+bLpP2i6cfKruxBZERkfmH
           iRTaGJLW5X4AAA==
           EOF
+
+      - name: Add IBM Plex Sans Arabic font
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          for w in Regular Medium SemiBold Bold; do
+            curl -fsSL --retry 3 --retry-delay 2 -o "app/src/main/assets/fonts/IBMPlexSansArabic-$w.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-$w.ttf" || rm -f "app/src/main/assets/fonts/IBMPlexSansArabic-$w.ttf"
+          done
+          ls -l app/src/main/assets/fonts || true
 
       - name: Setup Gradle wrapper
         run: |
