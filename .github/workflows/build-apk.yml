@@ -126,7 +126,6 @@ jobs:
               <string name="overlay_perm_msg">فعّل إذن الظهور فوق التطبيقات لتظهر الصورة في منتصف الشاشة في كل مرة تفتح فيها القفل.</string>
               <string name="label_on">تشغيل</string>
               <string name="label_on_done">تم التشغيل</string>
-              <string name="label_off">ايقاف</string>
               <string name="signature">ABD ALJAWAD</string>
           </resources>
           EOF
@@ -288,51 +287,24 @@ jobs:
                       </LinearLayout>
                   </androidx.constraintlayout.widget.ConstraintLayout>
 
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="76dp"
-                      android:layout_marginLeft="28dp"
-                      android:layout_marginRight="28dp"
-                      android:layout_marginTop="16dp"
-                      android:background="@drawable/bg_pill_track"
-                      android:layoutDirection="ltr"
-                      android:orientation="horizontal"
-                      android:padding="7dp">
+                  <FrameLayout
+                      android:id="@+id/btnStart"
+                      android:layout_width="172dp"
+                      android:layout_height="69dp"
+                      android:layout_gravity="center_horizontal"
+                      android:layout_marginTop="19dp"
+                      android:layout_marginBottom="4dp"
+                      android:clickable="true"
+                      android:focusable="true">
 
-                      <FrameLayout
-                          android:id="@+id/btnStop"
-                          android:layout_width="0dp"
+                      <com.example.sallialanabi.ToggleSwitch
+                          android:id="@+id/swStart"
+                          android:layout_width="match_parent"
                           android:layout_height="match_parent"
-                          android:layout_weight="1"
-                          android:clickable="true"
-                          android:focusable="true">
-
-                          <com.example.sallialanabi.ToggleSwitch
-                              android:id="@+id/swStop"
-                              android:layout_width="match_parent"
-                              android:layout_height="match_parent"
-                              android:gravity="center"
-                              android:text="@string/label_off"
-                              android:textSize="20sp" />
-                      </FrameLayout>
-
-                      <FrameLayout
-                          android:id="@+id/btnStart"
-                          android:layout_width="0dp"
-                          android:layout_height="match_parent"
-                          android:layout_weight="1"
-                          android:clickable="true"
-                          android:focusable="true">
-
-                          <com.example.sallialanabi.ToggleSwitch
-                              android:id="@+id/swStart"
-                              android:layout_width="match_parent"
-                              android:layout_height="match_parent"
-                              android:gravity="center"
-                              android:text="@string/label_on"
-                              android:textSize="20sp" />
-                      </FrameLayout>
-                  </LinearLayout>
+                          android:gravity="center"
+                          android:text="@string/label_on"
+                          android:textSize="20sp" />
+                  </FrameLayout>
 
                   <TextView
                       android:layout_width="match_parent"
@@ -1175,17 +1147,15 @@ jobs:
 
               private fun applyTextColor() {
                   fun mix(a: Int, b: Int): Int = (a + (b - a) * progress).toInt()
-                  setTextColor(Color.rgb(mix(154, 16), mix(166, 25), mix(186, 40)))
+                  setTextColor(Color.rgb(16, 25, 40))
               }
 
               override fun onDraw(canvas: Canvas) {
-                  if (progress > 0f) {
-                      val h = height.toFloat()
-                      val w = width.toFloat()
-                      track.set(0f, 0f, w, h)
-                      paint.color = Color.argb((progress * 255f).toInt(), 246, 190, 79)
-                      canvas.drawRoundRect(track, h / 2f, h / 2f, paint)
-                  }
+                  val h = height.toFloat()
+                  val w = width.toFloat()
+                  track.set(0f, 0f, w, h)
+                  paint.color = Color.rgb(246, 190, 79)
+                  canvas.drawRoundRect(track, h / 2f, h / 2f, paint)
                   super.onDraw(canvas)
               }
           }
@@ -1227,7 +1197,6 @@ jobs:
                   window.statusBarColor = 0xFF101928.toInt()
                   WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
                   findViewById<View>(R.id.swStart).setOnClickListener { findViewById<View>(R.id.btnStart).performClick() }
-                  findViewById<View>(R.id.swStop).setOnClickListener { findViewById<View>(R.id.btnStop).performClick() }
                   findViewById<ToggleSwitch>(R.id.swStart).setOn(
                       Prefs.isEnabled(this) && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)),
                       false
@@ -1235,7 +1204,6 @@ jobs:
                   findViewById<ToggleSwitch>(R.id.swStart).setText(
                       if (Prefs.isEnabled(this) && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) R.string.label_on_done else R.string.label_on
                   )
-                  findViewById<ToggleSwitch>(R.id.swStop).setOn(Prefs.getFlag(this, "user_stopped") && !Prefs.isEnabled(this), false)
 
                   if (Build.VERSION.SDK_INT >= 33) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -1255,12 +1223,6 @@ jobs:
                       proceed(true)
                   }
 
-                  findViewById<View>(R.id.btnStop).setOnClickListener {
-                      Prefs.setEnabled(this, false)
-                      Prefs.setFlag(this, "user_stopped", true)
-                      stopService(Intent(this, ReminderService::class.java))
-                      updateStatus()
-                  }
               }
 
               override fun onDestroy() {
@@ -1313,7 +1275,6 @@ jobs:
                   val on = Prefs.isEnabled(this) && canShow && running
                   findViewById<ToggleSwitch>(R.id.swStart).setOn(on, true)
                   findViewById<ToggleSwitch>(R.id.swStart).setText(if (on) R.string.label_on_done else R.string.label_on)
-                  findViewById<ToggleSwitch>(R.id.swStop).setOn(Prefs.getFlag(this, "user_stopped") && !Prefs.isEnabled(this) && !running, true)
               }
 
               private fun showToast(message: String) {
